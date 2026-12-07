@@ -27,7 +27,7 @@ public partial class MainWindow
     static readonly HashSet<string> videos=new(StringComparer.OrdinalIgnoreCase){".mp4",".mov",".webm",".avi",".mkv",".m4v",".wmv",".mpeg",".mpg"};
     void BuildDateBar(StackPanel bar){
         bar.Children.Add(previous);bar.Children.Add(calendar);bar.Children.Add(next);bar.Children.Add(reload);bar.Children.Add(counts);
-        bar.Children.Add(new Button{Content="選択解除",IsEnabled=false});bar.Children.Add(new Button{Content="取り消し",IsEnabled=false});
+        bar.Children.Add(clearSelection);clearSelection.Click+=(_,_)=>{clickTimer?.Stop();selected.Clear();anchor=-1;UpdateSelection();};bar.Children.Add(new Button{Content="取り消し",IsEnabled=false});
         previous.Click+=(_,_)=>ShowDate(current-1);next.Click+=(_,_)=>ShowDate(current+1);reload.Click+=(_,_)=>ReloadDates();
         calendar.SelectedDateChanged+=(_,_)=>{
             if(settingDate||calendar.SelectedDate is not DateTime d)return;
@@ -70,7 +70,7 @@ public partial class MainWindow
         }catch(Exception ex){if(version==scanVersion)status.Text="日付フォルダの確認に失敗しました："+ex.Message;}
     }
     void ClearMedia(){
-        mediaScroll.Content=null;foreach(var b in bitmaps)b.Dispose();bitmaps.Clear();
+        ResetSelection();mediaScroll.Content=null;foreach(var b in bitmaps)b.Dispose();bitmaps.Clear();
         counts.Text="初期 0　現在 0　移動 0　選択 0";
     }
     async void ShowDate(int index){
@@ -93,13 +93,13 @@ public partial class MainWindow
                     string path=files[i+c];var label=new TextBlock{Text=Path.GetFileName(path),TextWrapping=TextWrapping.Wrap,FontSize=12};
                     var image=new Image{Stretch=Stretch.Uniform,HorizontalAlignment=HorizontalAlignment.Stretch};
                     var cell=new StackPanel{Margin=new Thickness(2),Children={image,label}};
-                    Grid.SetColumn(cell,c);row.Children.Add(cell);
+                    var frame=Selectable(cell,i+c,path);Grid.SetColumn(frame,c);row.Children.Add(frame);
                     if(videos.Contains(Path.GetExtension(path)))label.Text="▶ 動画（サムネイル未実装）\n"+label.Text;
                     else pending.Add((path,image,label));
                 }
                 rows.Children.Add(row);
             }
-            status.Text=$"{files.Length}件：画像サムネイル生成中";
+            UpdateSelection();status.Text=$"{files.Length}件：画像サムネイル生成中";
             foreach(var item in pending){
                 if(token.IsCancellationRequested)return;
                 Bitmap? bitmap=null;
