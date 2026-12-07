@@ -25,6 +25,6 @@ jobs:
           if (!(Test-Path "dist/アプリ本体/マーカイブ選別ツール.exe")) { throw "Executable missing" }
       - uses: actions/upload-artifact@v4
         with:
-          name: marchive-selector-dev-001
+          name: marchive-selector-dev-002
           path: dist/
           if-no-files-found: error
