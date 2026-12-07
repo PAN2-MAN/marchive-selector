@@ -35,12 +35,13 @@ public class Preferences
     public double Center {get;set;} = 380;
     public string Source {get;set;} = "";
     public int Columns {get;set;} = 1;
+    public string Date {get;set;} = "";
 }
-public class MainWindow : Window
+public partial class MainWindow : Window
 {
     readonly string data = Path.Combine(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory))!, "UserData");
     readonly Preferences prefs;
-    readonly TextBlock status = new() { Text = "基礎画面テスト：ファイル操作は未実装", Margin = new Thickness(8) };
+    readonly TextBlock status = new() { Text = "日付・一覧テスト：ファイル操作は未実装", Margin = new Thickness(8) };
     readonly Grid panes = new();
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(5) };
     bool ready;
@@ -62,8 +63,7 @@ public class MainWindow : Window
         top.Children.Add(new TextBlock { Text = "マーカイブ選別ツール", FontSize = 20, VerticalAlignment = VerticalAlignment.Center });
         root.Children.Add(top);
         var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(8,0,8,8) };
-        foreach(var label in new[]{"前日","日付未選択","カレンダー","翌日","初期 0","現在 0","移動 0","選択 0","選択解除","取り消し"})
-            bar.Children.Add(new Button { Content = label, IsEnabled = false });
+        BuildDateBar(bar);
         Grid.SetRow(bar,1); root.Children.Add(bar);
         panes.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Clamp(prefs.Left,120,1200)), MinWidth=120 });
         panes.ColumnDefinitions.Add(new ColumnDefinition(5,GridUnitType.Pixel));
@@ -75,7 +75,7 @@ public class MainWindow : Window
         DockPanel.SetDock(trash,Dock.Bottom); left.Children.Add(trash);
         left.Children.Add(new TextBlock { Text="分類先未登録", Margin=new Thickness(12), Foreground=Brushes.Gray });
         AddPane(left,0);
-        AddPane(new TextBlock { Text="メディア一覧（未実装）", HorizontalAlignment=HorizontalAlignment.Center, VerticalAlignment=VerticalAlignment.Center, Foreground=Brushes.Gray },2);
+        AddPane(mediaScroll,2);
         AddPane(new TextBlock { Text="プレビュー（未実装）", HorizontalAlignment=HorizontalAlignment.Center, VerticalAlignment=VerticalAlignment.Center, Foreground=Brushes.Gray },4);
         foreach(int col in new[]{1,3}) {
             var splitter = new GridSplitter { ResizeDirection=GridResizeDirection.Columns, ResizeBehavior=GridResizeBehavior.PreviousAndNext, HorizontalAlignment=HorizontalAlignment.Stretch, VerticalAlignment=VerticalAlignment.Stretch, Background=Brushes.DimGray };
@@ -97,16 +97,16 @@ public class MainWindow : Window
             };
             var columns=new ComboBox {ItemsSource=new[]{1,2,3,4,5},SelectedIndex=Math.Clamp(prefs.Columns,1,5)-1};
             var save=new Button {Content="保存"}; var cancel=new Button {Content="キャンセル"};
-            save.Click+=(_,_)=>{prefs.Source=pending;prefs.Columns=columns.SelectedIndex+1;Save();dialog.Close();};
+            save.Click+=(_,_)=>{if(prefs.Source!=pending)prefs.Date="";prefs.Source=pending;prefs.Columns=columns.SelectedIndex+1;Save();dialog.Close();ReloadDates();};
             cancel.Click+=(_,_)=>dialog.Close();
-            dialog.Content=new StackPanel {Margin=new Thickness(16),Spacing=10,Children={new TextBlock{Text="分類元"},source,choose,new TextBlock{Text="一覧の列数（次工程で反映）"},columns,new StackPanel{Orientation=Orientation.Horizontal,Spacing=8,Children={save,cancel}}}};
+            dialog.Content=new StackPanel {Margin=new Thickness(16),Spacing=10,Children={new TextBlock{Text="分類元"},source,choose,new TextBlock{Text="一覧の列数"},columns,new StackPanel{Orientation=Orientation.Horizontal,Spacing=8,Children={save,cancel}}}};
             await dialog.ShowDialog(this);
         };
         timer.Tick+=(_,_)=>{timer.Stop();Save();};
-        Opened+=(_,_)=>ready=true;
+        Opened+=(_,_)=>{ready=true;ReloadDates();};
         PositionChanged+=(_,_)=>Schedule();
         SizeChanged+=(_,_)=>Schedule();
-        Closing+=(_,_)=>{timer.Stop();Save();};
+        Closing+=(_,_)=>{loadCancel?.Cancel();timer.Stop();Save();};
     }
     void AddPane(Control child,int col) {
         var border=new Border {Background=new SolidColorBrush(Color.Parse("#191919")),Child=child};
