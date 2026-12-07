@@ -1,0 +1,30 @@
+name: Portable application
+on:
+  push:
+    paths:
+      - 'app/**'
+      - '.github/workflows/app.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - shell: pwsh
+        run: |
+          dotnet publish app/Marchive.csproj -c Release -r win-x64 --self-contained true -o "dist/アプリ本体"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (!(Test-Path "dist/アプリ本体/マーカイブ選別ツール.exe")) { throw "Executable missing" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: marchive-selector-dev-001
+          path: dist/
+          if-no-files-found: error
