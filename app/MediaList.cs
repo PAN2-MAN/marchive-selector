@@ -27,7 +27,7 @@ public partial class MainWindow
     static readonly HashSet<string> videos=new(StringComparer.OrdinalIgnoreCase){".mp4",".mov",".webm",".avi",".mkv",".m4v",".wmv",".mpeg",".mpg"};
     void BuildDateBar(StackPanel bar){
         bar.Children.Add(previous);bar.Children.Add(calendar);bar.Children.Add(next);bar.Children.Add(reload);bar.Children.Add(counts);
-        bar.Children.Add(clearSelection);clearSelection.Click+=(_,_)=>{clickTimer?.Stop();selected.Clear();anchor=-1;UpdateSelection();};bar.Children.Add(new Button{Content="取り消し",IsEnabled=false});
+        bar.Children.Add(clearSelection);clearSelection.Click+=(_,_)=>{ForgetClick();selected.Clear();anchor=-1;UpdateSelection();};bar.Children.Add(new Button{Content="取り消し",IsEnabled=false});
         previous.Click+=(_,_)=>ShowDate(current-1);next.Click+=(_,_)=>ShowDate(current+1);reload.Click+=(_,_)=>ReloadDates();
         calendar.SelectedDateChanged+=(_,_)=>{
             if(settingDate||calendar.SelectedDate is not DateTime d)return;
