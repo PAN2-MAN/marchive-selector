@@ -47,7 +47,7 @@ public partial class MainWindow : Window
     bool ready;
     public MainWindow()
     {
-        Title = "マーカイブ選別ツール - 基礎画面テスト";
+        Title = "マーカイブ選別ツール - Dev-003";
         MinWidth = 720; MinHeight = 420;
         string? error = null;
         try { prefs = JsonSerializer.Deserialize<Preferences>(File.ReadAllText(Path.Combine(data,"settings.json"))) ?? new(); }
@@ -76,7 +76,7 @@ public partial class MainWindow : Window
         left.Children.Add(new TextBlock { Text="分類先未登録", Margin=new Thickness(12), Foreground=Brushes.Gray });
         AddPane(left,0);
         AddPane(mediaScroll,2);
-        AddPane(new TextBlock { Text="プレビュー（未実装）", HorizontalAlignment=HorizontalAlignment.Center, VerticalAlignment=VerticalAlignment.Center, Foreground=Brushes.Gray },4);
+        AddPane(BuildPreview(),4);
         foreach(int col in new[]{1,3}) {
             var splitter = new GridSplitter { ResizeDirection=GridResizeDirection.Columns, ResizeBehavior=GridResizeBehavior.PreviousAndNext, HorizontalAlignment=HorizontalAlignment.Stretch, VerticalAlignment=VerticalAlignment.Stretch, Background=Brushes.DimGray };
             Grid.SetColumn(splitter,col); panes.Children.Add(splitter);
@@ -106,7 +106,7 @@ public partial class MainWindow : Window
         Opened+=(_,_)=>{ready=true;ReloadDates();};
         PositionChanged+=(_,_)=>Schedule();
         SizeChanged+=(_,_)=>Schedule();
-        Closing+=(_,_)=>{loadCancel?.Cancel();timer.Stop();Save();};
+        Closing+=(_,_)=>{loadCancel?.Cancel();clickTimer?.Stop();ClearPreview();timer.Stop();Save();};
     }
     void AddPane(Control child,int col) {
         var border=new Border {Background=new SolidColorBrush(Color.Parse("#191919")),Child=child};
