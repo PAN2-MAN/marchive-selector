@@ -47,7 +47,7 @@ public partial class MainWindow : Window
     bool ready;
     public MainWindow()
     {
-        Title = "マーカイブ選別ツール - Dev-003";
+        Title = "マーカイブ選別ツール - Dev-003.1";
         MinWidth = 720; MinHeight = 420;
         string? error = null;
         try { prefs = JsonSerializer.Deserialize<Preferences>(File.ReadAllText(Path.Combine(data,"settings.json"))) ?? new(); }
@@ -106,7 +106,7 @@ public partial class MainWindow : Window
         Opened+=(_,_)=>{ready=true;ReloadDates();};
         PositionChanged+=(_,_)=>Schedule();
         SizeChanged+=(_,_)=>Schedule();
-        Closing+=(_,_)=>{loadCancel?.Cancel();clickTimer?.Stop();ClearPreview();timer.Stop();Save();};
+        Closing+=(_,_)=>{loadCancel?.Cancel();ForgetClick();ClearPreview();timer.Stop();Save();};
     }
     void AddPane(Control child,int col) {
         var border=new Border {Background=new SolidColorBrush(Color.Parse("#191919")),Child=child};
