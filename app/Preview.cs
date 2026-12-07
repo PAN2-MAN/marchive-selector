@@ -2,14 +2,12 @@ using System;
 using System.IO;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
-using Avalonia.Threading;
 
 public partial class MainWindow
 {
@@ -17,9 +15,10 @@ public partial class MainWindow
     readonly List<(Border Frame,TextBlock Mark)> cells=new();
     readonly Button clearSelection=new(){Content="選択解除",IsEnabled=false};
     int anchor=-1;
-    DispatcherTimer? clickTimer;
-    [DllImport("user32.dll")] static extern uint GetDoubleClickTime();
-    void ResetSelection(){clickTimer?.Stop();selected.Clear();cells.Clear();anchor=-1;UpdateSelection();ClearPreview();}
+    HashSet<int>? beforeClick;
+    int beforeAnchor=-1, lastClicked=-1;
+    void ForgetClick(){beforeClick=null;lastClicked=-1;}
+    void ResetSelection(){ForgetClick();selected.Clear();cells.Clear();anchor=-1;UpdateSelection();ClearPreview();}
     void UpdateSelection(){
         for(int i=0;i<cells.Count;i++){bool on=selected.Contains(i);cells[i].Frame.BorderBrush=on?Brushes.DodgerBlue:Brushes.Transparent;cells[i].Mark.IsVisible=on;}
         counts.Text=$"初期 {cells.Count}　現在 {cells.Count}　移動 0　選択 {selected.Count}";
@@ -38,18 +37,15 @@ public partial class MainWindow
         cells.Add((frame,mark));
         frame.PointerPressed+=(_,e)=>{
             if(!e.GetCurrentPoint(frame).Properties.IsLeftButtonPressed)return;
-            if(e.ClickCount==2){clickTimer?.Stop();OpenPreview(path);e.Handled=true;return;}
-            if(e.ClickCount!=1)return;
-            if(clickTimer?.IsEnabled==true){clickTimer.Stop();pendingClick?.Invoke();}
-            bool shift=e.KeyModifiers.HasFlag(KeyModifiers.Shift);
-            pendingClick=()=>CommitClick(index,shift);
-            clickTimer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(GetDoubleClickTime()+20)};
-            clickTimer.Tick+=(_,_)=>{clickTimer.Stop();pendingClick?.Invoke();pendingClick=null;};
-            clickTimer.Start();e.Handled=true;
+            if(e.ClickCount>=2&&lastClicked==index&&beforeClick!=null){
+                selected.Clear();selected.UnionWith(beforeClick);anchor=beforeAnchor;
+                ForgetClick();UpdateSelection();OpenPreview(path);e.Handled=true;return;
+            }
+            beforeClick=new HashSet<int>(selected);beforeAnchor=anchor;lastClicked=index;
+            CommitClick(index,e.KeyModifiers.HasFlag(KeyModifiers.Shift));e.Handled=true;
         };
         return frame;
     }
-    Action? pendingClick;
     readonly Canvas previewCanvas=new(){ClipToBounds=true,Background=Brushes.Transparent};
     readonly Image previewImage=new(){Stretch=Stretch.Fill,IsHitTestVisible=false};
     readonly TextBlock previewInfo=new(){Text="画像をダブルクリック",VerticalAlignment=VerticalAlignment.Center};
