@@ -61,7 +61,7 @@ public partial class MainWindow
         fitButton.Click+=(_,_)=>FitPreview();
         actual.Click+=(_,_)=>{if(original==null)return;fit=false;zoom=1;CenterPreview();DrawPreview();};
         var bar=new WrapPanel{Children={fitButton,actual,previewInfo}};
-        var dock=new DockPanel();DockPanel.SetDock(bar,Dock.Bottom);dock.Children.Add(bar);dock.Children.Add(previewCanvas);
+        var dock=new DockPanel();DockPanel.SetDock(bar,Dock.Bottom);dock.Children.Add(bar);var vb=BuildVideoBar();DockPanel.SetDock(vb,Dock.Bottom);dock.Children.Add(vb);dock.Children.Add(previewCanvas);
         previewCanvas.SizeChanged+=(_,_)=>{if(fit)FitPreview();};
         previewCanvas.PointerWheelChanged+=(_,e)=>{
             if(original==null)return;
@@ -75,10 +75,10 @@ public partial class MainWindow
         previewCanvas.PointerCaptureLost+=(_,_)=>dragging=false;
         return dock;
     }
-    void ClearPreview(){previewVersion++;previewImage.Source=null;original?.Dispose();original=null;previewInfo.Text="画像をダブルクリック";dragging=false;}
+    void ClearPreview(){previewVersion++;StopVideo();previewImage.Source=null;original?.Dispose();original=null;previewInfo.Text="画像をダブルクリック";dragging=false;}
     async void OpenPreview(string path){
         ClearPreview();int version=previewVersion;
-        if(videos.Contains(Path.GetExtension(path))){previewInfo.Text="動画プレビューは未実装";return;}
+        if(videos.Contains(Path.GetExtension(path))){OpenVideo(path,version);return;}
         previewInfo.Text="読み込み中";
         try{
             var b=await Task.Run(()=>{using var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);return new Bitmap(stream);});
