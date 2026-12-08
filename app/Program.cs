@@ -50,7 +50,7 @@ public partial class MainWindow : Window
     bool ready;
     public MainWindow()
     {
-        Title = "マーカイブ選別ツール - Dev-006";
+        Title = "マーカイブ選別ツール - Dev-007";
         MinWidth = 720; MinHeight = 420;
         string? error = null;
         try { prefs = JsonSerializer.Deserialize<Preferences>(File.ReadAllText(Path.Combine(data,"settings.json"))) ?? new(); }
@@ -106,9 +106,9 @@ public partial class MainWindow : Window
             dialog.Content=new StackPanel {Margin=new Thickness(16),Spacing=10,Children={new TextBlock{Text="分類元"},source,choose,new TextBlock{Text="一覧の列数"},columns,scrollLabel,scrollValue,manage,new StackPanel{Orientation=Orientation.Horizontal,Spacing=8,Children={save,cancel}}}};
             await dialog.ShowDialog(this);
         };
-        timer.Tick+=(_,_)=>{timer.Stop();Save();};
+        timer.Tick+=(_,_)=>{timer.Stop();if(moveBusy){Schedule();return;}Save();};
         Opened+=(_,_)=>{ready=true;ReloadDates();};
-        Activated+=(_,_)=>RefreshDestinations();
+        Activated+=(_,_)=>CheckDestinationAvailability();
         PositionChanged+=(_,_)=>Schedule();
         SizeChanged+=(_,_)=>Schedule();
         Closing+=(_,e)=>{if(moveBusy){e.Cancel=true;status.Text="移動完了後に終了してください";return;}loadCancel?.Cancel();ForgetClick();ClearPreview();timer.Stop();Save();};
