@@ -18,7 +18,7 @@ public partial class MainWindow
     HashSet<int>? beforeClick;
     int beforeAnchor=-1, lastClicked=-1;
     void ForgetClick(){beforeClick=null;lastClicked=-1;}
-    void ResetSelection(){ForgetClick();selected.Clear();cells.Clear();cellPaths.Clear();removed.Clear();moving.Clear();anchor=-1;UpdateSelection();ClearPreview();}
+    void ResetSelection(bool preservePreview=false){ForgetClick();selected.Clear();cells.Clear();cellPaths.Clear();removed.Clear();moving.Clear();anchor=-1;UpdateSelection();if(!preservePreview)ClearPreview();}
     void UpdateSelection(){
         for(int i=0;i<cells.Count;i++){bool on=selected.Contains(i);cells[i].Frame.BorderBrush=on?Brushes.DodgerBlue:Brushes.Transparent;cells[i].Mark.IsVisible=on;}
         counts.Text=$"初期 {cells.Count}　現在 {cells.Count-removed.Count}　移動 {removed.Count}　選択 {selected.Count}";
