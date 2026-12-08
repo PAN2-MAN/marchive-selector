@@ -77,8 +77,10 @@ public partial class MainWindow
         ResetSelection();mediaScroll.Content=null;foreach(var b in bitmaps)b.Dispose();bitmaps.Clear();
         counts.Text="初期 0　現在 0　移動 0　選択 0";
     }
-    async void ShowDate(int index){
+    async void ShowDate(int index,bool preserve=false){
         if(moveBusy||index<0||index>=dates.Count)return;
+        var retained=preserve?selected.Where(i=>i>=0&&i<cellPaths.Count).Select(i=>cellPaths[i]).ToHashSet(StringComparer.OrdinalIgnoreCase):new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var offset=mediaScroll.Offset;long inputVersion=scrollInputVersion;
         loadCancel?.Cancel();var cts=new CancellationTokenSource();loadCancel=cts;var token=cts.Token;
         current=index;var day=dates[index];prefs.Date=day.Date.ToString("yyyyMMdd",CultureInfo.InvariantCulture);Schedule();UpdateDateBar();ClearMedia();
         status.Text="メディア一覧を読み込み中";
@@ -103,6 +105,7 @@ public partial class MainWindow
                 }
                 rows.Children.Add(row);
             }
+            if(preserve){for(int i=0;i<cellPaths.Count;i++)if(retained.Contains(cellPaths[i]))selected.Add(i);}
             UpdateSelection();status.Text=$"{files.Length}件：画像サムネイル生成中";
             foreach(var item in pending){
                 if(token.IsCancellationRequested)return;
@@ -116,6 +119,7 @@ public partial class MainWindow
                 }catch(OperationCanceledException){return;}
                 catch{if(!token.IsCancellationRequested)item.Label.Text="メディアを読み込めません\n"+Path.GetFileName(item.Path);}
             }
+            if(preserve&&!token.IsCancellationRequested&&inputVersion==scrollInputVersion)mediaScroll.Offset=new Vector(offset.X,Math.Clamp(offset.Y,0,Math.Max(0,mediaScroll.Extent.Height-mediaScroll.Viewport.Height)));
             if(!token.IsCancellationRequested&&!moveBusy)status.Text=$"{files.Length-removed.Count}件：一覧表示完了";
         }catch(OperationCanceledException){}
         catch(Exception ex){if(!token.IsCancellationRequested)status.Text="一覧の読み込みに失敗しました："+ex.Message;}
