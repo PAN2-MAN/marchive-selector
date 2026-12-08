@@ -25,7 +25,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet build app/Marchive.csproj -c Release -r win-x64
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - if: github.event_name == 'workflow_dispatch'
+      - if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[package]')
         shell: pwsh
         run: |
           dotnet publish app/Marchive.csproj -c Release -r win-x64 --self-contained true -o "dist/アプリ本体"
@@ -33,7 +33,7 @@ jobs:
           if (!(Test-Path "dist/アプリ本体/マーカイブ選別ツール.exe")) { throw "Executable missing" }
           Rename-Item -LiteralPath "dist/アプリ本体/マーカイブ選別ツール.exe" -NewName "0-マーカイブ選別ツール.exe" -ErrorAction Stop
           if (!(Test-Path "dist/アプリ本体/0-マーカイブ選別ツール.exe")) { throw "Launcher missing" }
-      - if: github.event_name == 'workflow_dispatch'
+      - if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[package]')
         uses: actions/upload-artifact@v4
         with:
           name: marchive-selector-${{ github.sha }}
