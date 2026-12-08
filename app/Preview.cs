@@ -18,15 +18,15 @@ public partial class MainWindow
     HashSet<int>? beforeClick;
     int beforeAnchor=-1, lastClicked=-1;
     void ForgetClick(){beforeClick=null;lastClicked=-1;}
-    void ResetSelection(){ForgetClick();selected.Clear();cells.Clear();anchor=-1;UpdateSelection();ClearPreview();}
+    void ResetSelection(){ForgetClick();selected.Clear();cells.Clear();cellPaths.Clear();removed.Clear();moving.Clear();anchor=-1;UpdateSelection();ClearPreview();}
     void UpdateSelection(){
         for(int i=0;i<cells.Count;i++){bool on=selected.Contains(i);cells[i].Frame.BorderBrush=on?Brushes.DodgerBlue:Brushes.Transparent;cells[i].Mark.IsVisible=on;}
-        counts.Text=$"初期 {cells.Count}　現在 {cells.Count}　移動 0　選択 {selected.Count}";
+        counts.Text=$"初期 {cells.Count}　現在 {cells.Count-removed.Count}　移動 {removed.Count}　選択 {selected.Count}";
         clearSelection.IsEnabled=selected.Count>0;
     }
     void CommitClick(int index,bool shift){
-        if(index>=cells.Count)return;
-        if(shift&&anchor>=0){for(int j=Math.Min(anchor,index);j<=Math.Max(anchor,index);j++)selected.Add(j);}
+        if(index>=cells.Count||removed.Contains(index)||moving.Contains(index))return;
+        if(shift&&anchor>=0){for(int j=Math.Min(anchor,index);j<=Math.Max(anchor,index);j++)if(!removed.Contains(j)&&!moving.Contains(j))selected.Add(j);}
         else if(!selected.Add(index))selected.Remove(index);
         anchor=index;UpdateSelection();
     }
@@ -34,16 +34,20 @@ public partial class MainWindow
         var mark=new TextBlock{Text="✓",Foreground=Brushes.White,Background=Brushes.DodgerBlue,FontSize=16,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,IsVisible=false,IsHitTestVisible=false};
         var grid=new Grid{Children={child,mark}};
         var frame=new Border{BorderThickness=new Thickness(6),BorderBrush=Brushes.Transparent,Background=Brushes.Transparent,Child=grid,VerticalAlignment=VerticalAlignment.Top};
-        cells.Add((frame,mark));
+        cells.Add((frame,mark));cellPaths.Add(path);
+        Point start=default;int[]? potential=null;
         frame.PointerPressed+=(_,e)=>{
-            if(!e.GetCurrentPoint(frame).Properties.IsLeftButtonPressed)return;
+            if(!e.GetCurrentPoint(frame).Properties.IsLeftButtonPressed||moving.Contains(index)||removed.Contains(index))return;
+            start=e.GetPosition(frame);potential=selected.Contains(index)?System.Linq.Enumerable.ToArray(selected):new[]{index};
             if(e.ClickCount>=2&&lastClicked==index&&beforeClick!=null){
                 selected.Clear();selected.UnionWith(beforeClick);anchor=beforeAnchor;
-                ForgetClick();UpdateSelection();OpenPreview(path);e.Handled=true;return;
+                potential=null;ForgetClick();UpdateSelection();OpenPreview(path);e.Handled=true;return;
             }
             beforeClick=new HashSet<int>(selected);beforeAnchor=anchor;lastClicked=index;
             CommitClick(index,e.KeyModifiers.HasFlag(KeyModifiers.Shift));e.Handled=true;
         };
+        frame.PointerReleased+=(_,_)=>potential=null;
+        frame.PointerMoved+=async (_,e)=>{if(potential==null||!e.GetCurrentPoint(frame).Properties.IsLeftButtonPressed)return;var p=e.GetPosition(frame);if(Math.Abs(p.X-start.X)<6&&Math.Abs(p.Y-start.Y)<6)return;dragIndices=potential;potential=null;if(beforeClick!=null){selected.Clear();selected.UnionWith(beforeClick);anchor=beforeAnchor;UpdateSelection();}ForgetClick();try{await DragDrop.DoDragDrop(e,new DataObject(),DragDropEffects.Move);}finally{dragIndices=null;}};
         return frame;
     }
     readonly Canvas previewCanvas=new(){ClipToBounds=true,Background=Brushes.Transparent};
@@ -75,9 +79,9 @@ public partial class MainWindow
         previewCanvas.PointerCaptureLost+=(_,_)=>dragging=false;
         return dock;
     }
-    void ClearPreview(){previewVersion++;StopVideo();previewImage.Source=null;original?.Dispose();original=null;previewInfo.Text="画像をダブルクリック";dragging=false;}
+    void ClearPreview(){previewPath=null;previewVersion++;StopVideo();previewImage.Source=null;original?.Dispose();original=null;previewInfo.Text="画像をダブルクリック";dragging=false;}
     async void OpenPreview(string path){
-        ClearPreview();int version=previewVersion;
+        ClearPreview();previewPath=path;int version=previewVersion;
         if(videos.Contains(Path.GetExtension(path))){OpenVideo(path,version);return;}
         previewInfo.Text="読み込み中";
         try{
