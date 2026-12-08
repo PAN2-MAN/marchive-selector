@@ -13,4 +13,8 @@ var first=MoveRules.MoveOne(collision,dst,src,true);
 Assert(Path.GetFileName(first)=="20261208_a-01.jpg"&&File.ReadAllText(existing)=="existing"&&File.ReadAllText(first)=="dummy","keep both suffix 01");
 var second=MoveRules.MoveOne(Make("20261208_a.jpg"),dst,src,true);
 Assert(Path.GetFileName(second)=="20261208_a-02.jpg"&&File.ReadAllText(first)=="dummy","skip occupied suffix");
+MoveRules.Restore(second,collision,src);
+Assert(File.Exists(collision)&&!File.Exists(second)&&File.ReadAllText(collision)=="dummy","restore original name");
+failed=false;try{MoveRules.Restore(first,collision,src);}catch(IOException){failed=true;}
+Assert(failed&&File.Exists(first)&&File.ReadAllText(collision)=="dummy","restore collision preserves both");
 }finally{Directory.Delete(root,true);}
