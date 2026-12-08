@@ -57,7 +57,7 @@ public partial class MainWindow {
             if(batch.Count==0){undoHistory.Pop();undoLabels.Pop();}
             UpdateSelection();
         }finally{undoBusy=false;moveBusy=false;reload.IsEnabled=true;calendar.IsEnabled=true;UpdateDateBar();UpdateUndoButton();}
-        if(refresh)ShowDate(current);
+        if(refresh)ShowDate(current,true);
         status.Text="復元 "+restored+"件、失敗 "+errors.Count+"件";
         if(errors.Count>0){
             var w=new Window{Title="復元結果",Width=650,Height=400,WindowStartupLocation=WindowStartupLocation.CenterOwner};
