@@ -17,4 +17,15 @@ MoveRules.Restore(second,collision,src);
 Assert(File.Exists(collision)&&!File.Exists(second)&&File.ReadAllText(collision)=="dummy","restore original name");
 failed=false;try{MoveRules.Restore(first,collision,src);}catch(IOException){failed=true;}
 Assert(failed&&File.Exists(first)&&File.ReadAllText(collision)=="dummy","restore collision preserves both");
+var recycleCandidate=Make("recycle-test.jpg");
+RecycleRules.Validate(recycleCandidate,src);
+Assert(File.ReadAllText(recycleCandidate)=="dummy","recycle preflight leaves candidate intact");
+failed=false;try{RecycleRules.Validate(existing,src);}catch(IOException){failed=true;}
+Assert(failed&&File.ReadAllText(existing)=="existing","recycle rejects outside root");
+failed=false;try{RecycleRules.Validate(Path.Combine(src,"missing.jpg"),src);}catch(IOException){failed=true;}
+Assert(failed,"recycle rejects missing file");
+var sibling=Path.Combine(root,"source-other");Directory.CreateDirectory(sibling);
+var siblingFile=Path.Combine(sibling,"dummy.jpg");File.WriteAllText(siblingFile,"dummy");
+failed=false;try{RecycleRules.Validate(siblingFile,src);}catch(IOException){failed=true;}
+Assert(failed&&File.Exists(siblingFile),"recycle rejects sibling prefix");
 }finally{Directory.Delete(root,true);}
