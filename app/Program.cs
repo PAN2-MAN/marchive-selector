@@ -36,6 +36,8 @@ public class Preferences
     public string Source {get;set;} = "";
     public int Columns {get;set;} = 1;
     public string Date {get;set;} = "";
+    public System.Collections.Generic.List<Destination> Destinations {get;set;} = new();
+    public int IconSize {get;set;} = 64;
 }
 public partial class MainWindow : Window
 {
@@ -47,7 +49,7 @@ public partial class MainWindow : Window
     bool ready;
     public MainWindow()
     {
-        Title = "マーカイブ選別ツール - Dev-004";
+        Title = "マーカイブ選別ツール - Dev-005";
         MinWidth = 720; MinHeight = 420;
         string? error = null;
         try { prefs = JsonSerializer.Deserialize<Preferences>(File.ReadAllText(Path.Combine(data,"settings.json"))) ?? new(); }
@@ -70,11 +72,7 @@ public partial class MainWindow : Window
         panes.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Clamp(prefs.Center,160,1800)), MinWidth=160 });
         panes.ColumnDefinitions.Add(new ColumnDefinition(5,GridUnitType.Pixel));
         panes.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1,GridUnitType.Star), MinWidth=180 });
-        var left = new DockPanel();
-        var trash = new Button { Content="ごみ箱", IsEnabled=false, HorizontalAlignment=HorizontalAlignment.Stretch, Margin=new Thickness(8) };
-        DockPanel.SetDock(trash,Dock.Bottom); left.Children.Add(trash);
-        left.Children.Add(new TextBlock { Text="分類先未登録", Margin=new Thickness(12), Foreground=Brushes.Gray });
-        AddPane(left,0);
+        AddPane(BuildDestinations(),0);
         AddPane(mediaScroll,2);
         AddPane(BuildPreview(),4);
         foreach(int col in new[]{1,3}) {
@@ -104,6 +102,7 @@ public partial class MainWindow : Window
         };
         timer.Tick+=(_,_)=>{timer.Stop();Save();};
         Opened+=(_,_)=>{ready=true;ReloadDates();};
+        Activated+=(_,_)=>RefreshDestinations();
         PositionChanged+=(_,_)=>Schedule();
         SizeChanged+=(_,_)=>Schedule();
         Closing+=(_,_)=>{loadCancel?.Cancel();ForgetClick();ClearPreview();timer.Stop();Save();};
