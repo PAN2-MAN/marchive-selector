@@ -3,6 +3,7 @@ on:
   push:
     paths:
       - 'app/**'
+      - 'tests/**'
       - '.github/workflows/app.yml'
   workflow_dispatch:
 permissions:
@@ -20,6 +21,8 @@ jobs:
           dotnet-version: '8.0.x'
       - shell: pwsh
         run: |
+          dotnet run --project tests/MoveTests.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet publish app/Marchive.csproj -c Release -r win-x64 --self-contained true -o "dist/アプリ本体"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (!(Test-Path "dist/アプリ本体/マーカイブ選別ツール.exe")) { throw "Executable missing" }
