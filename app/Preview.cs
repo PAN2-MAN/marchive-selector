@@ -57,7 +57,9 @@ public partial class MainWindow
     int previewVersion;
     double zoom=1,px,py;
     bool fit=true,dragging;
-    Point last;
+    Point last,pressPoint;
+    bool previewDragged;
+    int pressedPreviewVersion;
     Control BuildPreview(){
         RenderOptions.SetBitmapInterpolationMode(previewImage,BitmapInterpolationMode.None);
         previewCanvas.Children.Add(previewImage);
@@ -73,9 +75,9 @@ public partial class MainWindow
             zoom=Math.Clamp(zoom*Math.Pow(1.2,e.Delta.Y),0.001,32);
             px=p.X-(p.X-px)*zoom/old;py=p.Y-(p.Y-py)*zoom/old;fit=false;DrawPreview();e.Handled=true;
         };
-        previewCanvas.PointerPressed+=(_,e)=>{if(original==null||!e.GetCurrentPoint(previewCanvas).Properties.IsLeftButtonPressed)return;dragging=true;last=e.GetPosition(previewCanvas);e.Pointer.Capture(previewCanvas);};
-        previewCanvas.PointerMoved+=(_,e)=>{if(!dragging)return;var p=e.GetPosition(previewCanvas);px+=p.X-last.X;py+=p.Y-last.Y;last=p;fit=false;DrawPreview();};
-        previewCanvas.PointerReleased+=(_,e)=>{dragging=false;e.Pointer.Capture(null);};
+        previewCanvas.PointerPressed+=(_,e)=>{if(original==null||!e.GetCurrentPoint(previewCanvas).Properties.IsLeftButtonPressed)return;dragging=true;previewDragged=false;pressedPreviewVersion=previewVersion;last=pressPoint=e.GetPosition(previewCanvas);e.Pointer.Capture(previewCanvas);};
+        previewCanvas.PointerMoved+=(_,e)=>{if(!dragging)return;var p=e.GetPosition(previewCanvas);if(!previewDragged&&Math.Abs(p.X-pressPoint.X)<6&&Math.Abs(p.Y-pressPoint.Y)<6)return;previewDragged=true;px+=p.X-last.X;py+=p.Y-last.Y;last=p;fit=false;DrawPreview();};
+        previewCanvas.PointerReleased+=(_,e)=>{var p=e.GetPosition(previewCanvas);bool click=dragging&&!previewDragged&&pressedPreviewVersion==previewVersion&&Math.Abs(p.X-pressPoint.X)<6&&Math.Abs(p.Y-pressPoint.Y)<6&&p.X>=px&&p.Y>=py&&p.X<=px+previewImage.Width&&p.Y<=py+previewImage.Height;dragging=false;e.Pointer.Capture(null);if(click&&activeVideo!=null)activeVideo.Player.Pause();};
         previewCanvas.PointerCaptureLost+=(_,_)=>dragging=false;
         return dock;
     }
