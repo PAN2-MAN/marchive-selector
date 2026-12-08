@@ -18,6 +18,8 @@ public partial class MainWindow {
     readonly StackPanel destinationGrid=new(){Margin=new Thickness(4)};
     readonly Dictionary<string,(Border Tile,TextBlock Count)> destinationTiles=new(StringComparer.OrdinalIgnoreCase);
     int destinationVersion;
+    bool checkingAvailability;
+    async void CheckDestinationAvailability(){if(checkingAvailability||moveBusy)return;checkingAvailability=true;try{var keys=destinationTiles.Keys.ToArray();var states=await System.Threading.Tasks.Task.Run(()=>keys.Select(p=>(Path:p,Exists:Directory.Exists(p))).ToArray());if(states.Any(x=>destinationTiles.TryGetValue(x.Path,out var t)&&(t.Tile.Opacity==1)!=x.Exists))RefreshDestinations();}finally{checkingAvailability=false;}}
     void UpdateDestinationHighlight(){foreach(var entry in destinationTiles){var (tile,count)=entry.Value;bool on=entry.Key==lastDestination&&tile.Opacity==1;tile.BorderBrush=tile.Opacity<1?Brushes.OrangeRed:on?Brushes.LimeGreen:Brushes.Gray;tile.BorderThickness=new Thickness(on?3:1);count.Text="+"+lastMoveCount;count.IsVisible=on;}}
     readonly List<Bitmap> destinationBitmaps=new();
     static string DestinationName(string path){
