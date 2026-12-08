@@ -24,9 +24,9 @@ public partial class MainWindow {
     Control BuildDestinations(){
         var dock=new DockPanel();
         var manage=new Button{Content="分類先管理",HorizontalAlignment=HorizontalAlignment.Stretch,Margin=new Thickness(4)};
-        manage.Click+=async (_,_)=>await ManageDestinations();
+        manage.Click+=async (_,_)=>{if(!moveBusy)await ManageDestinations();};
         DockPanel.SetDock(manage,Dock.Top);dock.Children.Add(manage);
-        var trash=new Button{Content="ごみ箱",IsEnabled=false,HorizontalAlignment=HorizontalAlignment.Stretch,Margin=new Thickness(8)};
+        var trash=new Button{Content="ごみ箱",Height=64,IsEnabled=false,HorizontalAlignment=HorizontalAlignment.Stretch,Margin=new Thickness(8)};
         DockPanel.SetDock(trash,Dock.Bottom);dock.Children.Add(trash);
         dock.Children.Add(new ScrollViewer{HorizontalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,Content=destinationGrid});
         RefreshDestinations();return dock;
@@ -43,7 +43,8 @@ public partial class MainWindow {
             }
             var tile=new Border{Width=size,Height=size,Margin=new Thickness(2),Background=Brushes.DimGray,Child=child,Opacity=exists?1:0.4,BorderThickness=new Thickness(1),BorderBrush=exists?Brushes.Gray:Brushes.OrangeRed,ClipToBounds=true};
             ToolTip.SetTip(tile,DestinationName(d.Path)+(exists?"":"（フォルダが見つかりません）"));
-            destinationGrid.Children.Add(tile);
+            if(exists&&lastDestination==d.Path){tile.BorderBrush=Brushes.LimeGreen;tile.BorderThickness=new Thickness(3);tile.Child=null;var overlay=new Grid();overlay.Children.Add(child);overlay.Children.Add(new TextBlock{Text="+"+lastMoveCount,Background=Brushes.DarkGreen,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Bottom});tile.Child=overlay;}
+            WireDrop(tile,d.Path,exists);destinationGrid.Children.Add(tile);
         }
         if(prefs.Destinations.Count==0)destinationGrid.Children.Add(new TextBlock{Text="分類先未登録",Foreground=Brushes.Gray,Margin=new Thickness(8)});
     }
@@ -75,18 +76,20 @@ public partial class MainWindow {
         icon.Click+=async (_,_)=>{
             int i=list.SelectedIndex;if(i<0)return;
             try{
-                var result=await dialog.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions{Title="アイコン画像を選択",AllowMultiple=false,FileTypeFilter=new[]{new FilePickerFileType("画像"){Patterns=new[]{"*.png","*.jpg","*.jpeg","*.webp","*.bmp","*.gif"}}}});
+                Directory.CreateDirectory(Path.Combine(data,"Icons"));
+                var start=await dialog.StorageProvider.TryGetFolderFromPathAsync(new Uri(Path.Combine(data,"Icons")));
+                var result=await dialog.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions{SuggestedStartLocation=start,Title="Iconsフォルダ内の画像を選択",AllowMultiple=false,FileTypeFilter=new[]{new FilePickerFileType("画像"){Patterns=new[]{"*.png","*.jpg","*.jpeg","*.webp","*.bmp","*.gif"}}}});
                 if(result.Count==0||result[0].TryGetLocalPath() is not string p)return;
                 using(var stream=File.OpenRead(p))using(var b=new Bitmap(stream)){}
-                Directory.CreateDirectory(Path.Combine(data,"Icons"));
-                string name=Guid.NewGuid().ToString("N")+Path.GetExtension(p);
-                File.Copy(p,IconPath(name),false);prefs.Destinations[i].Icon=name;Changed(i);message.Text="アイコンを登録しました";
+                if(!string.Equals(Path.GetDirectoryName(Path.GetFullPath(p)),Path.Combine(data,"Icons"),StringComparison.OrdinalIgnoreCase)){message.Text="Iconsフォルダ直下に画像を置いてください";return;}
+                prefs.Destinations[i].Icon=Path.GetFileName(p);Changed(i);message.Text="アイコンを登録しました";
             }catch(Exception ex){message.Text="アイコン登録に失敗しました："+ex.Message;}
         };
         var controls=new WrapPanel{Children={add,change,Action("登録解除",()=>{int i=list.SelectedIndex;if(i<0)return;prefs.Destinations.RemoveAt(i);Changed(Math.Min(i,prefs.Destinations.Count-1));}),Action("上へ",()=>{int i=list.SelectedIndex;if(i<=0)return;(prefs.Destinations[i-1],prefs.Destinations[i])=(prefs.Destinations[i],prefs.Destinations[i-1]);Changed(i-1);}),Action("下へ",()=>{int i=list.SelectedIndex;if(i<0||i>=prefs.Destinations.Count-1)return;(prefs.Destinations[i+1],prefs.Destinations[i])=(prefs.Destinations[i],prefs.Destinations[i+1]);Changed(i+1);}),icon,Action("アイコン解除",()=>{int i=list.SelectedIndex;if(i<0)return;prefs.Destinations[i].Icon="";Changed(i);})}};
         var sizes=new ComboBox{ItemsSource=new[]{32,64,128},SelectedItem=prefs.IconSize};
         sizes.SelectionChanged+=(_,_)=>{if(sizes.SelectedItem is int n){prefs.IconSize=n;Changed(list.SelectedIndex);}};
-        var bottom=new StackPanel{Spacing=8,Children={controls,new StackPanel{Orientation=Orientation.Horizontal,Spacing=8,Children={new TextBlock{Text="アイコンサイズ"},sizes}},message,Action("閉じる",()=>dialog.Close())}};
+        var openIcons=Action("アイコン保存フォルダを開く",()=>{try{var dir=Path.Combine(data,"Icons");Directory.CreateDirectory(dir);System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(dir){UseShellExecute=true});}catch(Exception ex){message.Text=ex.Message;}});
+        var bottom=new StackPanel{Spacing=8,Children={controls,openIcons,new StackPanel{Orientation=Orientation.Horizontal,Spacing=8,Children={new TextBlock{Text="アイコンサイズ"},sizes}},message,Action("閉じる",()=>dialog.Close())}};
         var root=new DockPanel{Margin=new Thickness(12)};DockPanel.SetDock(bottom,Dock.Bottom);root.Children.Add(bottom);root.Children.Add(list);dialog.Content=root;
         Refresh(-1);await dialog.ShowDialog(this);
     }
