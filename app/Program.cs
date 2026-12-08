@@ -38,6 +38,7 @@ public class Preferences
     public string Date {get;set;} = "";
     public System.Collections.Generic.List<Destination> Destinations {get;set;} = new();
     public int IconSize {get;set;} = 64;
+    public int ScrollPercent {get;set;} = 100;
 }
 public partial class MainWindow : Window
 {
@@ -58,15 +59,14 @@ public partial class MainWindow : Window
         catch(Exception ex) { prefs = new(); error = "設定の読み込みに失敗しました：" + ex.Message; }
         Width = Math.Clamp(prefs.Width,720,4000); Height = Math.Clamp(prefs.Height,420,3000);
         if(prefs.X is int x && prefs.Y is int y) Position = new PixelPoint(x,y);
-        var root = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto") };
-        var top = new DockPanel { Margin = new Thickness(8) };
+        var root = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto") };
         var settings = new Button { Content = "環境設定" };
-        DockPanel.SetDock(settings,Dock.Right); top.Children.Add(settings);
-        top.Children.Add(new TextBlock { Text = "マーカイブ選別ツール", FontSize = 20, VerticalAlignment = VerticalAlignment.Center });
-        root.Children.Add(top);
-        var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(8,0,8,8) };
+        var top = new DockPanel { Margin = new Thickness(8) };
+        DockPanel.SetDock(settings,Dock.Right);top.Children.Add(settings);
+        var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         BuildDateBar(bar);
-        Grid.SetRow(bar,1); root.Children.Add(bar);
+        top.Children.Add(new ScrollViewer{HorizontalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,VerticalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,Content=bar});
+        root.Children.Add(top);
         panes.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Clamp(prefs.Left,120,1200)), MinWidth=120 });
         panes.ColumnDefinitions.Add(new ColumnDefinition(5,GridUnitType.Pixel));
         panes.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Clamp(prefs.Center,160,1800)), MinWidth=160 });
@@ -80,12 +80,12 @@ public partial class MainWindow : Window
             Grid.SetColumn(splitter,col); panes.Children.Add(splitter);
             splitter.PointerReleased += (_,_)=>Schedule();
         }
-        Grid.SetRow(panes,2); root.Children.Add(panes);
-        Grid.SetRow(status,3); root.Children.Add(status); Content=root;
+        Grid.SetRow(panes,1); root.Children.Add(panes);
+        Grid.SetRow(status,2); root.Children.Add(status); Content=root;
         if(error!=null) status.Text=error;
         settings.Click += async (_,_) => {
             if(moveBusy)return;
-            var dialog = new Window { Title="環境設定", Width=600, Height=260, CanResize=false, WindowStartupLocation=WindowStartupLocation.CenterOwner };
+            var dialog = new Window { Title="環境設定", Width=600, Height=430, CanResize=true, WindowStartupLocation=WindowStartupLocation.CenterOwner };
             var source = new TextBlock { Text=string.IsNullOrEmpty(prefs.Source)?"未登録":prefs.Source, TextWrapping=TextWrapping.Wrap };
             string pending=prefs.Source;
             var choose=new Button {Content="分類元フォルダを選択"};
@@ -95,10 +95,15 @@ public partial class MainWindow : Window
                 } catch(Exception ex){source.Text="選択に失敗しました："+ex.Message;}
             };
             var columns=new ComboBox {ItemsSource=new[]{1,2,3,4,5},SelectedIndex=Math.Clamp(prefs.Columns,1,5)-1};
+            var scrollValue=new Slider{Minimum=25,Maximum=500,TickFrequency=25,IsSnapToTickEnabled=true,Value=Math.Clamp(prefs.ScrollPercent,25,500)};
+            var scrollLabel=new TextBlock{Text="ホイールスクロール量："+scrollValue.Value+"%"};
+            scrollValue.PropertyChanged+=(_,e)=>{if(e.Property==Slider.ValueProperty)scrollLabel.Text="ホイールスクロール量："+scrollValue.Value+"%";};
+            var manage=new Button{Content="分類先管理"};
+            manage.Click+=async (_,_)=>await ManageDestinations(dialog);
             var save=new Button {Content="保存"}; var cancel=new Button {Content="キャンセル"};
-            save.Click+=(_,_)=>{if(prefs.Source!=pending)prefs.Date="";prefs.Source=pending;prefs.Columns=columns.SelectedIndex+1;Save();dialog.Close();ReloadDates();};
+            save.Click+=(_,_)=>{if(prefs.Source!=pending)prefs.Date="";prefs.Source=pending;prefs.Columns=columns.SelectedIndex+1;prefs.ScrollPercent=(int)scrollValue.Value;Save();dialog.Close();ReloadDates();};
             cancel.Click+=(_,_)=>dialog.Close();
-            dialog.Content=new StackPanel {Margin=new Thickness(16),Spacing=10,Children={new TextBlock{Text="分類元"},source,choose,new TextBlock{Text="一覧の列数"},columns,new StackPanel{Orientation=Orientation.Horizontal,Spacing=8,Children={save,cancel}}}};
+            dialog.Content=new StackPanel {Margin=new Thickness(16),Spacing=10,Children={new TextBlock{Text="分類元"},source,choose,new TextBlock{Text="一覧の列数"},columns,scrollLabel,scrollValue,manage,new StackPanel{Orientation=Orientation.Horizontal,Spacing=8,Children={save,cancel}}}};
             await dialog.ShowDialog(this);
         };
         timer.Tick+=(_,_)=>{timer.Stop();Save();};
