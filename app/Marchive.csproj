@@ -1,4 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
 <PropertyGroup><OutputType>WinExe</OutputType><TargetFramework>net8.0</TargetFramework><Nullable>enable</Nullable><RuntimeIdentifier>win-x64</RuntimeIdentifier><SelfContained>true</SelfContained><AssemblyName>マーカイブ選別ツール</AssemblyName></PropertyGroup>
-<ItemGroup><PackageReference Include="Avalonia.Desktop" Version="11.3.0"/><PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.0"/></ItemGroup>
+<ItemGroup><PackageReference Include="Avalonia.Desktop" Version="11.3.0"/><PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.0"/><PackageReference Include="LibVLCSharp" Version="3.9.4"/><PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.21"/></ItemGroup>
 </Project>
