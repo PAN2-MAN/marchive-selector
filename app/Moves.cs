@@ -59,6 +59,7 @@ public partial class MainWindow {
                 foreach(int i in job.Indices){
                     string file=cellPaths[i];
                     if(string.Equals(previewPath,file,StringComparison.OrdinalIgnoreCase))ClearPreview();
+                    await videoRelease;
                     status.Text="移動中："+Path.GetFileName(file);
                     try{
                         await Task.Run(()=>MoveOne(file,job.Root,prefs.Source));
@@ -66,7 +67,7 @@ public partial class MainWindow {
                     }catch(Exception ex){errors.Add(Path.GetFileName(file)+"："+ex.Message);cells[i].Frame.Opacity=1;cells[i].Frame.Background=Brushes.DarkRed;}
                     finally{moving.Remove(i);selected.Remove(i);UpdateSelection();}
                 }
-                if(success>0){lastDestination=job.Root;lastMoveCount=success;RefreshDestinations();}
+                if(success>0){lastDestination=job.Root;lastMoveCount=success;UpdateDestinationHighlight();}
             }
         }finally{moveBusy=false;reload.IsEnabled=true;calendar.IsEnabled=true;UpdateDateBar();}
         status.Text=errors.Count==0?"移動完了":"移動失敗 "+errors.Count+"件";
