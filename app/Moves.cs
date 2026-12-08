@@ -25,7 +25,7 @@ public partial class MainWindow {
         if(moveBusy||undoHistory.Count==0)return;
         moveBusy=true;undoBusy=true;UpdateUndoButton();
         previous.IsEnabled=false;next.IsEnabled=false;reload.IsEnabled=false;calendar.IsEnabled=false;
-        var batch=undoHistory.Peek();var errors=new List<string>();int restored=0;
+        var batch=undoHistory.Peek();var errors=new List<string>();int restored=0;bool refresh=false;
         try{
             foreach(var entry in batch.ToArray().Reverse()){
                 try{
@@ -38,11 +38,13 @@ public partial class MainWindow {
                     batch.Remove(entry);restored++;
                     int i=cellPaths.FindIndex(p=>string.Equals(p,entry.Original,StringComparison.OrdinalIgnoreCase));
                     if(i>=0&&removed.Remove(i)){cells[i].Frame.IsVisible=true;cells[i].Frame.Opacity=1;cells[i].Frame.Background=Brushes.Transparent;}
+                    else if(current>=0&&current<dates.Count&&string.Equals(Path.GetDirectoryName(entry.Original),dates[current].Path,StringComparison.OrdinalIgnoreCase))refresh=true;
                 }catch(Exception ex){errors.Add(Path.GetFileName(entry.Original)+"："+ex.Message);}
             }
             if(batch.Count==0)undoHistory.Pop();
             UpdateSelection();
         }finally{undoBusy=false;moveBusy=false;reload.IsEnabled=true;calendar.IsEnabled=true;UpdateDateBar();UpdateUndoButton();}
+        if(refresh)ShowDate(current);
         status.Text="復元 "+restored+"件、失敗 "+errors.Count+"件";
         if(errors.Count>0){
             var w=new Window{Title="復元結果",Width=650,Height=400,WindowStartupLocation=WindowStartupLocation.CenterOwner};
