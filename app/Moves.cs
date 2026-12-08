@@ -17,6 +17,7 @@ public partial class MainWindow {
     string? previewPath;
     string? lastDestination;
     int lastMoveCount;
+    readonly Stack<List<(string Original,string Moved,string Source,long Length,DateTime Written)>> undoHistory=new();
     long scrollInputVersion;
     void RestoreMoveAnchor(int first,long version){
         Avalonia.Threading.Dispatcher.UIThread.Post(()=>{
@@ -39,7 +40,7 @@ public partial class MainWindow {
         var errors=new List<string>();
         try{
             while(moveQueue.Count>0){
-                var job=moveQueue.Dequeue();int success=0;long scrollVersion=scrollInputVersion;int firstMoved=int.MaxValue;
+                var job=moveQueue.Dequeue();int success=0;long scrollVersion=scrollInputVersion;int firstMoved=int.MaxValue;var history=new List<(string Original,string Moved,string Source,long Length,DateTime Written)>();
                 var collisions=await Task.Run(()=>job.Indices.Select(i=>{try{string p=cellPaths[i];return (Index:i,Source:p,Target:MoveRules.Target(p,job.Root,prefs.Source));}catch{return (Index:i,Source:cellPaths[i],Target:"");}}).Where(c=>File.Exists(c.Target)).ToList());
                 var accepted=await CompareCollisions(collisions);
                 foreach(int i in job.Indices){
@@ -50,13 +51,18 @@ public partial class MainWindow {
                         await videoRelease;
                         var sw=System.Diagnostics.Stopwatch.StartNew();
                         if(collisions.Any(c=>c.Index==i)&&!accepted.Contains(i)){cells[i].Frame.Opacity=1;continue;}
-                        await Task.Run(()=>MoveRules.MoveOne(file,job.Root,prefs.Source,accepted.Contains(i)));
+                        var record=await Task.Run(()=>{
+                            var info=new FileInfo(file);long length=info.Length;DateTime written=info.LastWriteTimeUtc;
+                            string target=MoveRules.MoveOne(file,job.Root,prefs.Source,accepted.Contains(i));
+                            return (Original:file,Moved:target,Source:prefs.Source,Length:length,Written:written);
+                        });
+                        history.Add(record);
                         RecordTiming("ファイル移動",sw.ElapsedMilliseconds);
                         removed.Add(i);cells[i].Frame.IsVisible=false;success++;firstMoved=Math.Min(firstMoved,i);
                     }catch(Exception ex){errors.Add(Path.GetFileName(file)+"："+ex.Message);cells[i].Frame.Opacity=1;cells[i].Frame.Background=Brushes.DarkRed;}
                     finally{moving.Remove(i);selected.Remove(i);UpdateSelection();}
                 }
-                if(success>0){lastDestination=job.Root;lastMoveCount=success;UpdateDestinationHighlight();RestoreMoveAnchor(firstMoved,scrollVersion);}
+                if(success>0){undoHistory.Push(history);lastDestination=job.Root;lastMoveCount=success;UpdateDestinationHighlight();RestoreMoveAnchor(firstMoved,scrollVersion);}
             }
         }finally{moveBusy=false;reload.IsEnabled=true;calendar.IsEnabled=true;UpdateDateBar();}
         status.Text=errors.Count==0?"移動完了":"移動失敗 "+errors.Count+"件";
