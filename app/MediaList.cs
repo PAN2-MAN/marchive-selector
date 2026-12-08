@@ -73,8 +73,8 @@ public partial class MainWindow
             ShowDate(i<0?0:i);
         }catch(Exception ex){if(version==scanVersion)status.Text="日付フォルダの確認に失敗しました："+ex.Message;}
     }
-    void ClearMedia(){
-        ResetSelection();mediaScroll.Content=null;foreach(var b in bitmaps)b.Dispose();bitmaps.Clear();
+    void ClearMedia(bool preservePreview=false){
+        ResetSelection(preservePreview);mediaScroll.Content=null;foreach(var b in bitmaps)b.Dispose();bitmaps.Clear();
         counts.Text="初期 0　現在 0　移動 0　選択 0";
     }
     async void ShowDate(int index,bool preserve=false){
@@ -82,7 +82,7 @@ public partial class MainWindow
         var retained=preserve?selected.Where(i=>i>=0&&i<cellPaths.Count).Select(i=>cellPaths[i]).ToHashSet(StringComparer.OrdinalIgnoreCase):new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var offset=mediaScroll.Offset;long inputVersion=scrollInputVersion;
         loadCancel?.Cancel();var cts=new CancellationTokenSource();loadCancel=cts;var token=cts.Token;
-        current=index;var day=dates[index];prefs.Date=day.Date.ToString("yyyyMMdd",CultureInfo.InvariantCulture);Schedule();UpdateDateBar();ClearMedia();
+        current=index;var day=dates[index];prefs.Date=day.Date.ToString("yyyyMMdd",CultureInfo.InvariantCulture);Schedule();UpdateDateBar();ClearMedia(preserve);
         status.Text="メディア一覧を読み込み中";
         try{
             var files=await Task.Run(()=>Directory.EnumerateFiles(day.Path).Where(p=>images.Contains(Path.GetExtension(p))||videos.Contains(Path.GetExtension(p))).OrderBy(p=>Path.GetFileName(p),StringComparer.OrdinalIgnoreCase).ToArray(),token);
