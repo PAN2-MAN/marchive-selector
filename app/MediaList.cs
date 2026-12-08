@@ -30,7 +30,7 @@ public partial class MainWindow
         mediaScroll.AddHandler(Avalonia.Input.InputElement.PointerPressedEvent,(_,e)=>{scrollInputVersion++;},Avalonia.Interactivity.RoutingStrategies.Tunnel);
         mediaScroll.AddHandler(Avalonia.Input.InputElement.KeyDownEvent,(_,e)=>{scrollInputVersion++;},Avalonia.Interactivity.RoutingStrategies.Tunnel);
         bar.Children.Add(previous);bar.Children.Add(calendar);bar.Children.Add(next);bar.Children.Add(reload);bar.Children.Add(counts);
-        bar.Children.Add(clearSelection);clearSelection.Click+=(_,_)=>{ForgetClick();selected.Clear();anchor=-1;UpdateSelection();};bar.Children.Add(undoButton);undoButton.Click+=(_,_)=>UndoLast();
+        bar.Children.Add(clearSelection);clearSelection.Click+=(_,_)=>{ForgetClick();selected.Clear();anchor=-1;UpdateSelection();};bar.Children.Add(undoButton);undoButton.Click+=(_,_)=>UndoLast();bar.Children.Add(undoMenuButton);undoMenuButton.Click+=(_,_)=>ShowUndoHistory();
         previous.Click+=(_,_)=>ShowDate(current-1);next.Click+=(_,_)=>ShowDate(current+1);reload.Click+=(_,_)=>ReloadDates();
         calendar.SelectedDateChanged+=(_,_)=>{
             if(moveBusy||settingDate||calendar.SelectedDate is not DateTime d)return;
