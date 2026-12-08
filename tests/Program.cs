@@ -9,4 +9,8 @@ var collision=Make("20261208_a.jpg");var existing=Path.Combine(dst,"2026","12","
 bool failed=false;try{MoveRules.MoveOne(collision,dst,src);}catch(IOException){failed=true;}Assert(failed&&File.ReadAllText(collision)=="dummy"&&File.ReadAllText(existing)=="existing","collision preserves both");
 failed=false;try{MoveRules.MoveOne(collision,Path.Combine(root,"missing"),src);}catch(IOException){failed=true;}Assert(failed&&File.Exists(collision),"missing destination preserves source");
 failed=false;try{MoveRules.MoveOne(collision,src,src);}catch(IOException){failed=true;}Assert(failed&&File.Exists(collision),"overlap rejected");
+var first=MoveRules.MoveOne(collision,dst,src,true);
+Assert(Path.GetFileName(first)=="20261208_a-01.jpg"&&File.ReadAllText(existing)=="existing"&&File.ReadAllText(first)=="dummy","keep both suffix 01");
+var second=MoveRules.MoveOne(Make("20261208_a.jpg"),dst,src,true);
+Assert(Path.GetFileName(second)=="20261208_a-02.jpg"&&File.ReadAllText(first)=="dummy","skip occupied suffix");
 }finally{Directory.Delete(root,true);}
