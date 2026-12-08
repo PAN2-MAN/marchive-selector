@@ -30,7 +30,7 @@ public partial class MainWindow
         bar.Children.Add(clearSelection);clearSelection.Click+=(_,_)=>{ForgetClick();selected.Clear();anchor=-1;UpdateSelection();};bar.Children.Add(new Button{Content="取り消し",IsEnabled=false});
         previous.Click+=(_,_)=>ShowDate(current-1);next.Click+=(_,_)=>ShowDate(current+1);reload.Click+=(_,_)=>ReloadDates();
         calendar.SelectedDateChanged+=(_,_)=>{
-            if(settingDate||calendar.SelectedDate is not DateTime d)return;
+            if(moveBusy||settingDate||calendar.SelectedDate is not DateTime d)return;
             int i=dates.FindIndex(x=>x.Date==d.Date);
             if(i>=0)ShowDate(i);else {status.Text="指定日の日付フォルダはありません";UpdateDateBar();}
         };
@@ -42,6 +42,7 @@ public partial class MainWindow
     }
     static bool IsLink(string p)=>(File.GetAttributes(p)&FileAttributes.ReparsePoint)!=0;
     async void ReloadDates(){
+        if(moveBusy)return;
         int version=++scanVersion;loadCancel?.Cancel();string source=prefs.Source;
         dates.Clear();current=-1;ClearMedia();UpdateDateBar();
         if(string.IsNullOrEmpty(source)){status.Text="環境設定で分類元を登録してください";return;}
@@ -74,7 +75,7 @@ public partial class MainWindow
         counts.Text="初期 0　現在 0　移動 0　選択 0";
     }
     async void ShowDate(int index){
-        if(index<0||index>=dates.Count)return;
+        if(moveBusy||index<0||index>=dates.Count)return;
         loadCancel?.Cancel();var cts=new CancellationTokenSource();loadCancel=cts;var token=cts.Token;
         current=index;var day=dates[index];prefs.Date=day.Date.ToString("yyyyMMdd",CultureInfo.InvariantCulture);Schedule();UpdateDateBar();ClearMedia();
         status.Text="メディア一覧を読み込み中";
@@ -112,7 +113,7 @@ public partial class MainWindow
                 }catch(OperationCanceledException){return;}
                 catch{if(!token.IsCancellationRequested)item.Label.Text="メディアを読み込めません\n"+Path.GetFileName(item.Path);}
             }
-            if(!token.IsCancellationRequested)status.Text=$"{files.Length}件：一覧表示完了（移動・削除なし）";
+            if(!token.IsCancellationRequested&&!moveBusy)status.Text=$"{files.Length-removed.Count}件：一覧表示完了";
         }catch(OperationCanceledException){}
         catch(Exception ex){if(!token.IsCancellationRequested)status.Text="一覧の読み込みに失敗しました："+ex.Message;}
     }
