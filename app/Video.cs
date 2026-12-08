@@ -29,7 +29,8 @@ public partial class MainWindow
         readonly object gate=new();
         public readonly int Width,Height;
         public readonly long Duration;
-        public bool HasFrame{get;private set;}
+        volatile bool hasFrame;
+        public bool HasFrame=>hasFrame;
         public LocalVideo(LibVLC engine,string path,int maxWidth){
             media=new Media(engine,path,FromType.FromPath);
             media.Parse(MediaParseOptions.ParseLocal,5000).GetAwaiter().GetResult();
@@ -42,7 +43,7 @@ public partial class MainWindow
             Player=new MediaPlayer(engine);
             Player.SetVideoFormat("RV32",(uint)Width,(uint)Height,(uint)(Width*4));
             Player.SetVideoCallbacks((opaque,planes)=>{Marshal.WriteIntPtr(planes,buffer);return IntPtr.Zero;},null,(opaque,picture)=>{
-                lock(gate){Marshal.Copy(buffer,pixels,0,pixels.Length);HasFrame=true;}
+                lock(gate){Marshal.Copy(buffer,pixels,0,pixels.Length);hasFrame=true;}
             });
             Player.Media=media;Player.Mute=true;
         }
@@ -58,7 +59,8 @@ public partial class MainWindow
     }
     static WriteableBitmap FrameBitmap(LocalVideo v)=>new(new PixelSize(v.Width,v.Height),new Vector(96,96),PixelFormat.Bgra8888,AlphaFormat.Opaque);
     async Task<(Bitmap Bitmap,long Duration)> VideoThumbnail(string path,CancellationToken token){
-        using var v=await Task.Run(()=>new LocalVideo(Engine(),path,1024),token);
+        var v=await Task.Run(()=>new LocalVideo(Engine(),path,1024),token);
+        try{
         await Task.Run(()=>{
             if(!v.Player.Play())throw new InvalidDataException("動画を再生できません");
             var until=DateTime.UtcNow.AddSeconds(5);
@@ -68,6 +70,7 @@ public partial class MainWindow
             token.ThrowIfCancellationRequested();
         },token);
         var b=FrameBitmap(v);v.CopyTo(b);return(b,v.Duration);
+        }finally{await Task.Run(()=>v.Dispose());}
     }
     LocalVideo? activeVideo;
     WriteableBitmap? videoFrame;
@@ -94,16 +97,19 @@ public partial class MainWindow
         };
         return videoBar;
     }
+    Task videoRelease=Task.CompletedTask;
     void StopVideo(){
         videoTimer.Stop();videoBar.IsVisible=false;
         var v=activeVideo;activeVideo=null;videoFrame=null;
-        if(v!=null)v.Dispose();
+        if(v!=null){var prior=videoRelease;videoRelease=Task.Run(async()=>{await prior;v.Dispose();});}
     }
     async void OpenVideo(string path,int version){
         previewInfo.Text="動画読み込み中";
         try{
+            await videoRelease;
+            if(version!=previewVersion)return;
             var v=await Task.Run(()=>new LocalVideo(Engine(),path,1920));
-            if(version!=previewVersion){v.Dispose();return;}
+            if(version!=previewVersion){await Task.Run(()=>v.Dispose());return;}
             activeVideo=v;videoFrame=FrameBitmap(v);original=videoFrame;previewImage.Source=videoFrame;
             videoBar.IsVisible=true;FitPreview();
             v.Player.Mute=muteVideo.IsChecked==true;
