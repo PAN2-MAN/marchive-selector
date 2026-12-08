@@ -94,8 +94,8 @@ public partial class MainWindow
                     var image=new Image{Stretch=Stretch.Uniform,HorizontalAlignment=HorizontalAlignment.Stretch};
                     var cell=new StackPanel{Margin=new Thickness(2),Children={image,label}};
                     var frame=Selectable(cell,i+c,path);Grid.SetColumn(frame,c);row.Children.Add(frame);
-                    if(videos.Contains(Path.GetExtension(path)))label.Text="▶ 動画（サムネイル未実装）\n"+label.Text;
-                    else pending.Add((path,image,label));
+                    if(videos.Contains(Path.GetExtension(path)))label.Text="▶ 動画\n"+label.Text;
+                    pending.Add((path,image,label));
                 }
                 rows.Children.Add(row);
             }
@@ -104,11 +104,13 @@ public partial class MainWindow
                 if(token.IsCancellationRequested)return;
                 Bitmap? bitmap=null;
                 try{
-                    bitmap=await Task.Run(()=>{using var stream=new FileStream(item.Path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);return Bitmap.DecodeToWidth(stream,1024);},token);
+                    bool isVideo=videos.Contains(Path.GetExtension(item.Path));long duration=0;
+                    if(isVideo){var result=await VideoThumbnail(item.Path,token);bitmap=result.Bitmap;duration=result.Duration;}
+                    else bitmap=await Task.Run(()=>{using var stream=new FileStream(item.Path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);return Bitmap.DecodeToWidth(stream,1024);},token);
                     if(token.IsCancellationRequested){bitmap.Dispose();return;}
-                    bitmaps.Add(bitmap);item.Image.Source=bitmap;item.Label.IsVisible=false;
+                    bitmaps.Add(bitmap);item.Image.Source=bitmap;item.Label.IsVisible=isVideo;if(isVideo)item.Label.Text="▶ "+(duration>0?TimeSpan.FromMilliseconds(duration).ToString(@"hh\:mm\:ss"):"時間不明");
                 }catch(OperationCanceledException){return;}
-                catch{if(!token.IsCancellationRequested)item.Label.Text="画像を読み込めません\n"+Path.GetFileName(item.Path);}
+                catch{if(!token.IsCancellationRequested)item.Label.Text="メディアを読み込めません\n"+Path.GetFileName(item.Path);}
             }
             if(!token.IsCancellationRequested)status.Text=$"{files.Length}件：一覧表示完了（移動・削除なし）";
         }catch(OperationCanceledException){}
