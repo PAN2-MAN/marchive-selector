@@ -47,7 +47,7 @@ public partial class MainWindow : Window
     bool ready;
     public MainWindow()
     {
-        Title = "マーカイブ選別ツール - Dev-003.1";
+        Title = "マーカイブ選別ツール - Dev-004";
         MinWidth = 720; MinHeight = 420;
         string? error = null;
         try { prefs = JsonSerializer.Deserialize<Preferences>(File.ReadAllText(Path.Combine(data,"settings.json"))) ?? new(); }
