@@ -19,8 +19,21 @@ public partial class MainWindow {
     int lastMoveCount;
     readonly Stack<List<(string Original,string Moved,string Source,long Length,DateTime Written)>> undoHistory=new();
     readonly Button undoButton=new(){Content="取り消し",IsEnabled=false};
+    readonly Stack<(string Destination,DateTime Time)> undoLabels=new();
+    readonly Button undoMenuButton=new(){Content="▼",IsEnabled=false};
     bool undoBusy;
-    void UpdateUndoButton(){undoButton.IsEnabled=!moveBusy&&undoHistory.Count>0;}
+    void ShowUndoHistory(){
+        if(moveBusy||undoHistory.Count==0)return;
+        var menu=new ContextMenu();
+        var labels=undoLabels.ToArray();int i=0;
+        foreach(var batch in undoHistory){
+            var label=labels[i];
+            var item=new MenuItem{Header=$"{label.Time:HH:mm:ss}　移動：{Path.GetFileName(label.Destination)}　{batch.Count}件",IsEnabled=i==0};
+            item.Click+=(_,_)=>UndoLast();menu.Items.Add(item);i++;
+        }
+        menu.Open(undoMenuButton);
+    }
+    void UpdateUndoButton(){undoMenuButton.IsEnabled=undoButton.IsEnabled=!moveBusy&&undoHistory.Count>0;}
     async void UndoLast(){
         if(moveBusy||undoHistory.Count==0)return;
         moveBusy=true;undoBusy=true;UpdateUndoButton();
@@ -41,7 +54,7 @@ public partial class MainWindow {
                     else if(current>=0&&current<dates.Count&&string.Equals(Path.GetDirectoryName(entry.Original),dates[current].Path,StringComparison.OrdinalIgnoreCase))refresh=true;
                 }catch(Exception ex){errors.Add(Path.GetFileName(entry.Original)+"："+ex.Message);}
             }
-            if(batch.Count==0)undoHistory.Pop();
+            if(batch.Count==0){undoHistory.Pop();undoLabels.Pop();}
             UpdateSelection();
         }finally{undoBusy=false;moveBusy=false;reload.IsEnabled=true;calendar.IsEnabled=true;UpdateDateBar();UpdateUndoButton();}
         if(refresh)ShowDate(current);
@@ -97,7 +110,7 @@ public partial class MainWindow {
                     }catch(Exception ex){errors.Add(Path.GetFileName(file)+"："+ex.Message);cells[i].Frame.Opacity=1;cells[i].Frame.Background=Brushes.DarkRed;}
                     finally{moving.Remove(i);selected.Remove(i);UpdateSelection();}
                 }
-                if(success>0){undoHistory.Push(history);lastDestination=job.Root;lastMoveCount=success;UpdateDestinationHighlight();RestoreMoveAnchor(firstMoved,scrollVersion);}
+                if(success>0){undoHistory.Push(history);undoLabels.Push((job.Root,DateTime.Now));lastDestination=job.Root;lastMoveCount=success;UpdateDestinationHighlight();RestoreMoveAnchor(firstMoved,scrollVersion);}
             }
         }finally{moveBusy=false;reload.IsEnabled=true;calendar.IsEnabled=true;UpdateDateBar();UpdateUndoButton();}
         status.Text=errors.Count==0?"移動完了":"移動失敗 "+errors.Count+"件";
