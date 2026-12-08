@@ -90,7 +90,13 @@ public partial class MainWindow {
             while(moveQueue.Count>0){
                 var job=moveQueue.Dequeue();int success=0;long scrollVersion=scrollInputVersion;int firstMoved=int.MaxValue;var history=new List<(string Original,string Moved,string Source,long Length,DateTime Written)>();
                 var collisions=await Task.Run(()=>job.Indices.Select(i=>{try{string p=cellPaths[i];return (Index:i,Source:p,Target:MoveRules.Target(p,job.Root,prefs.Source));}catch{return (Index:i,Source:cellPaths[i],Target:"");}}).Where(c=>File.Exists(c.Target)).ToList());
-                var accepted=await CompareCollisions(collisions);
+                HashSet<int> accepted;
+                try{accepted=await CompareCollisions(collisions);}
+                catch(Exception ex){
+                    errors.Add("同名ファイルの比較に失敗しました："+ex.Message);
+                    foreach(int i in job.Indices){moving.Remove(i);cells[i].Frame.Opacity=1;selected.Add(i);}
+                    UpdateSelection();continue;
+                }
                 foreach(int i in job.Indices){
                     string file=cellPaths[i];
                     if(string.Equals(previewPath,file,StringComparison.OrdinalIgnoreCase))ClearPreview();
