@@ -24,7 +24,10 @@ public partial class MainWindow {
             Bitmap? b=null;
             try{if(videos.Contains(Path.GetExtension(path)))b=(await VideoThumbnail(path,CancellationToken.None)).Bitmap;else b=await Task.Run(()=>{using var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);return Bitmap.DecodeToWidth(stream,400);});}catch{}
             if(b!=null)bitmaps.Add(b);
-            return new StackPanel{Spacing=4,Children={check,new Image{Source=b,Height=180,Stretch=Stretch.Uniform},new TextBlock{Text=Path.GetFileName(path),TextWrapping=TextWrapping.Wrap},new TextBlock{Text=b==null?"プレビューなし":""}}};
+            var image=new Image{Source=b,Height=180,Stretch=Stretch.Uniform};
+            var preview=new Border{Background=Brushes.Transparent,Child=image};
+            preview.PointerPressed+=(_,e)=>{if(e.GetCurrentPoint(preview).Properties.IsLeftButtonPressed){check.IsChecked=check.IsChecked!=true;e.Handled=true;}};
+            return new StackPanel{Spacing=4,Children={check,preview,new TextBlock{Text=Path.GetFileName(path),TextWrapping=TextWrapping.Wrap},new TextBlock{Text=b==null?"プレビューなし":""}}};
         }
         foreach(var c in collisions){
             var left=new CheckBox{Content="既存ファイルを残す"};var right=new CheckBox{Content="移動元ファイルを残す"};
