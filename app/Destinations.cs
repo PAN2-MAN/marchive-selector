@@ -23,9 +23,6 @@ public partial class MainWindow {
     string IconPath(string name)=>Path.Combine(data,"Icons",Path.GetFileName(name));
     Control BuildDestinations(){
         var dock=new DockPanel();
-        var manage=new Button{Content="分類先管理",HorizontalAlignment=HorizontalAlignment.Stretch,Margin=new Thickness(4)};
-        manage.Click+=async (_,_)=>{if(!moveBusy)await ManageDestinations();};
-        DockPanel.SetDock(manage,Dock.Top);dock.Children.Add(manage);
         var trash=new Button{Content="ごみ箱",Height=64,IsEnabled=false,HorizontalAlignment=HorizontalAlignment.Stretch,Margin=new Thickness(8)};
         DockPanel.SetDock(trash,Dock.Bottom);dock.Children.Add(trash);
         dock.Children.Add(new ScrollViewer{HorizontalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,Content=destinationGrid});
@@ -48,7 +45,7 @@ public partial class MainWindow {
         }
         if(prefs.Destinations.Count==0)destinationGrid.Children.Add(new TextBlock{Text="分類先未登録",Foreground=Brushes.Gray,Margin=new Thickness(8)});
     }
-    async System.Threading.Tasks.Task ManageDestinations(){
+    async System.Threading.Tasks.Task ManageDestinations(Window owner){
         var dialog=new Window{Title="分類先管理",Width=760,Height=520,MinWidth=500,MinHeight=350,WindowStartupLocation=WindowStartupLocation.CenterOwner};
         var list=new ListBox();
         var message=new TextBlock{TextWrapping=TextWrapping.Wrap};
@@ -91,6 +88,6 @@ public partial class MainWindow {
         var openIcons=Action("アイコン保存フォルダを開く",()=>{try{var dir=Path.Combine(data,"Icons");Directory.CreateDirectory(dir);System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(dir){UseShellExecute=true});}catch(Exception ex){message.Text=ex.Message;}});
         var bottom=new StackPanel{Spacing=8,Children={controls,openIcons,new StackPanel{Orientation=Orientation.Horizontal,Spacing=8,Children={new TextBlock{Text="アイコンサイズ"},sizes}},message,Action("閉じる",()=>dialog.Close())}};
         var root=new DockPanel{Margin=new Thickness(12)};DockPanel.SetDock(bottom,Dock.Bottom);root.Children.Add(bottom);root.Children.Add(list);dialog.Content=root;
-        Refresh(-1);await dialog.ShowDialog(this);
+        Refresh(-1);await dialog.ShowDialog(owner);
     }
 }
