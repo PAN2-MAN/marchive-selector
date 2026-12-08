@@ -28,6 +28,8 @@ public partial class MainWindow {
         try{
             while(moveQueue.Count>0){
                 var job=moveQueue.Dequeue();int success=0;
+                var collisions=await Task.Run(()=>job.Indices.Select(i=>{try{string p=cellPaths[i];return (Index:i,Source:p,Target:MoveRules.Target(p,job.Root,prefs.Source));}catch{return (Index:i,Source:cellPaths[i],Target:"");}}).Where(c=>File.Exists(c.Target)).ToList());
+                var accepted=await CompareCollisions(collisions);
                 foreach(int i in job.Indices){
                     string file=cellPaths[i];
                     if(string.Equals(previewPath,file,StringComparison.OrdinalIgnoreCase))ClearPreview();
@@ -35,7 +37,8 @@ public partial class MainWindow {
                     try{
                         await videoRelease;
                         var sw=System.Diagnostics.Stopwatch.StartNew();
-                        await Task.Run(()=>MoveRules.MoveOne(file,job.Root,prefs.Source));
+                        if(collisions.Any(c=>c.Index==i)&&!accepted.Contains(i)){cells[i].Frame.Opacity=1;continue;}
+                        await Task.Run(()=>MoveRules.MoveOne(file,job.Root,prefs.Source,accepted.Contains(i)));
                         RecordTiming("ファイル移動",sw.ElapsedMilliseconds);
                         removed.Add(i);cells[i].Frame.IsVisible=false;success++;
                     }catch(Exception ex){errors.Add(Path.GetFileName(file)+"："+ex.Message);cells[i].Frame.Opacity=1;cells[i].Frame.Background=Brushes.DarkRed;}
