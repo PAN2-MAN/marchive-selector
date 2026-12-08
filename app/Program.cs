@@ -49,7 +49,7 @@ public partial class MainWindow : Window
     bool ready;
     public MainWindow()
     {
-        Title = "マーカイブ選別ツール - Dev-005";
+        Title = "マーカイブ選別ツール - Dev-006";
         MinWidth = 720; MinHeight = 420;
         string? error = null;
         try { prefs = JsonSerializer.Deserialize<Preferences>(File.ReadAllText(Path.Combine(data,"settings.json"))) ?? new(); }
@@ -84,6 +84,7 @@ public partial class MainWindow : Window
         Grid.SetRow(status,3); root.Children.Add(status); Content=root;
         if(error!=null) status.Text=error;
         settings.Click += async (_,_) => {
+            if(moveBusy)return;
             var dialog = new Window { Title="環境設定", Width=600, Height=260, CanResize=false, WindowStartupLocation=WindowStartupLocation.CenterOwner };
             var source = new TextBlock { Text=string.IsNullOrEmpty(prefs.Source)?"未登録":prefs.Source, TextWrapping=TextWrapping.Wrap };
             string pending=prefs.Source;
@@ -105,7 +106,7 @@ public partial class MainWindow : Window
         Activated+=(_,_)=>RefreshDestinations();
         PositionChanged+=(_,_)=>Schedule();
         SizeChanged+=(_,_)=>Schedule();
-        Closing+=(_,_)=>{loadCancel?.Cancel();ForgetClick();ClearPreview();timer.Stop();Save();};
+        Closing+=(_,e)=>{if(moveBusy){e.Cancel=true;status.Text="移動完了後に終了してください";return;}loadCancel?.Cancel();ForgetClick();ClearPreview();timer.Stop();Save();};
     }
     void AddPane(Control child,int col) {
         var border=new Border {Background=new SolidColorBrush(Color.Parse("#191919")),Child=child};
