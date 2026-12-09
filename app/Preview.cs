@@ -21,7 +21,7 @@ public partial class MainWindow
     void ResetSelection(){ForgetClick();selected.Clear();cells.Clear();cellPaths.Clear();removed.Clear();moving.Clear();anchor=-1;UpdateSelection();ClearPreview();}
     void UpdateSelection(){
         for(int i=0;i<cells.Count;i++){bool on=selected.Contains(i);cells[i].Frame.BorderBrush=on?Brushes.DodgerBlue:Brushes.Transparent;cells[i].Mark.IsVisible=on;}
-        counts.Text=$"初期 {cells.Count}　現在 {cells.Count-removed.Count}　移動 {removed.Count}　選択 {selected.Count}";
+        counts.Text=$"初期 {cells.Count+reloadMovedCount}　現在 {cells.Count-removed.Count}　移動 {removed.Count+reloadMovedCount}　選択 {selected.Count}";
         clearSelection.IsEnabled=selected.Count>0;
     }
     void CommitClick(int index,bool shift){
@@ -78,7 +78,7 @@ public partial class MainWindow
         };
         previewCanvas.PointerPressed+=(_,e)=>{if(original==null||!e.GetCurrentPoint(previewCanvas).Properties.IsLeftButtonPressed)return;dragging=true;last=e.GetPosition(previewCanvas);videoPress=activeVideo!=null;gestureVersion=previewVersion;previewGesture.Begin(last.X,last.Y);e.Pointer.Capture(previewCanvas);};
         previewCanvas.PointerMoved+=(_,e)=>{if(!dragging)return;var p=e.GetPosition(previewCanvas);if(videoPress&&!previewGesture.Move(p.X,p.Y))return;px+=p.X-last.X;py+=p.Y-last.Y;last=p;fit=false;DrawPreview();};
-        previewCanvas.PointerReleased+=(_,e)=>{var p=e.GetPosition(previewCanvas);bool click=dragging&&videoPress&&gestureVersion==previewVersion&&previewGesture.IsClick(p.X,p.Y);dragging=false;videoPress=false;e.Pointer.Capture(null);if(click)ToggleVideoPlayback();};
+        previewCanvas.PointerReleased+=(_,e)=>{if(e.InitialPressMouseButton!=MouseButton.Left)return;var p=e.GetPosition(previewCanvas);bool click=dragging&&videoPress&&gestureVersion==previewVersion&&previewGesture.IsClick(p.X,p.Y);dragging=false;videoPress=false;e.Pointer.Capture(null);if(click)ToggleVideoPlayback();};
         previewCanvas.PointerCaptureLost+=(_,_)=>{dragging=false;videoPress=false;};
         return dock;
     }
