@@ -21,7 +21,7 @@ public partial class MainWindow
     Task ShowInExplorer(string path)
     {
         if(!File.Exists(path))throw new FileNotFoundException("ファイルが見つかりません",path);
-        var start=new ProcessStartInfo("explorer.exe"){Arguments="/select,\\""+path+"\\"",UseShellExecute=true};
+        var start=new ProcessStartInfo("explorer.exe"){Arguments="/select,\""+path+"\"",UseShellExecute=true};
         Process.Start(start);
         return Task.CompletedTask;
     }
