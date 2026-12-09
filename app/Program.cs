@@ -87,7 +87,7 @@ public partial class MainWindow : Window
         if(error!=null) status.Text=error;
         settings.Click += async (_,_) => {
             if(moveBusy)return;
-            var dialog = new Window { Title="環境設定", Width=600, Height=430, CanResize=true, WindowStartupLocation=WindowStartupLocation.CenterOwner };
+            var dialog = new Window { Title="環境設定", Width=600, Height=500, CanResize=true, WindowStartupLocation=WindowStartupLocation.CenterOwner };
             var source = new TextBlock { Text=string.IsNullOrEmpty(prefs.Source)?"未登録":prefs.Source, TextWrapping=TextWrapping.Wrap };
             string pending=prefs.Source;
             var choose=new Button {Content="分類元フォルダを選択"};
