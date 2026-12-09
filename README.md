@@ -1,1 +1,1 @@
-# marchive-selector
+# キャラ振り分けツール
