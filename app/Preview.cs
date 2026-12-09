@@ -83,14 +83,17 @@ public partial class MainWindow
         return dock;
     }
     void ClearPreview(){previewPath=null;previewVersion++;StopVideo();previewImage.Source=null;original?.Dispose();original=null;previewInfo.Text="画像をダブルクリック";dragging=false;}
-    async void OpenPreview(string path){
+    sealed record PreviewRestore(bool Fit,double Zoom,double X,double Y,long? Time,bool Paused);
+    PreviewRestore CapturePreview()=>new(fit,zoom,px,py,activeVideo?.Player.Time,activeVideo?.Player.State==LibVLCSharp.Shared.VLCState.Paused);
+    void RestorePreview(PreviewRestore? state){if(state==null||state.Fit)return;fit=false;zoom=state.Zoom;px=state.X;py=state.Y;DrawPreview();}
+    async void OpenPreview(string path,PreviewRestore? restore=null){
         ClearPreview();previewPath=path;int version=previewVersion;
-        if(videos.Contains(Path.GetExtension(path))){OpenVideo(path,version);return;}
+        if(videos.Contains(Path.GetExtension(path))){OpenVideo(path,version,restore);return;}
         previewInfo.Text="読み込み中";
         try{
             var b=await Task.Run(()=>{using var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);return new Bitmap(stream);});
             if(version!=previewVersion){b.Dispose();return;}
-            original=b;previewImage.Source=b;FitPreview();
+            original=b;previewImage.Source=b;FitPreview();RestorePreview(restore);
         }catch(Exception){if(version==previewVersion)previewInfo.Text="画像を読み込めません："+Path.GetFileName(path);}
     }
     void FitPreview(){
