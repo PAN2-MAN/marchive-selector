@@ -44,13 +44,13 @@ public partial class MainWindow : Window
 {
     readonly string data = Path.Combine(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory))!, "UserData");
     readonly Preferences prefs;
-    readonly TextBlock status = new() { Text = "日付・一覧テスト：ファイル操作は未実装", Margin = new Thickness(8) };
+    readonly TextBlock status = new() { Text = "起動中", Margin = new Thickness(8) };
     readonly Grid panes = new();
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(5) };
     bool ready;
     public MainWindow()
     {
-        Title = "マーカイブ選別ツール - Dev-007";
+        Title = "マーカイブ選別ツール - Dev-008";
         MinWidth = 720; MinHeight = 420;
         string? error = null;
         try { prefs = JsonSerializer.Deserialize<Preferences>(File.ReadAllText(Path.Combine(data,"settings.json"))) ?? new(); }
