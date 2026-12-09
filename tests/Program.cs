@@ -31,3 +31,7 @@ var restored=ReloadSelection.Restore(new[]{"new.jpg","B.jpg"},new HashSet<string
 Assert(restored.Selected.SequenceEqual(new[]{1})&&restored.Anchor==1&&restored.Preview==null,"reload preserves surviving selection and drops missing preview");
 restored=ReloadSelection.Restore(new[]{"a.jpg"},new HashSet<string>(),"missing.jpg","A.jpg");
 Assert(restored.Selected.Count==0&&restored.Anchor==-1&&restored.Preview=="a.jpg","reload restores preview independently");
+
+Assert(ReloadSelection.SameThumbnail(100,200,100,200),"thumbnail unchanged");
+Assert(!ReloadSelection.SameThumbnail(100,200,101,200),"thumbnail length changed");
+Assert(!ReloadSelection.SameThumbnail(100,200,100,201),"thumbnail timestamp changed");
