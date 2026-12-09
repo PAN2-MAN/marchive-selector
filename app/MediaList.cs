@@ -77,8 +77,8 @@ public partial class MainWindow
             ShowDate(i<0?0:i,saved);
         }catch(Exception ex){if(version==scanVersion)status.Text="日付フォルダの確認に失敗しました："+ex.Message;}finally{if(version==scanVersion){scanningDates=false;reload.IsEnabled=true;}}
     }
-    sealed record ReloadState(string Day,HashSet<string> Selected,string? Anchor,string? Preview,double Offset,long ScrollVersion,int Moved);
-    ReloadState CaptureReloadState()=>new(dates[current].Path,new HashSet<string>(selected.Where(i=>i>=0&&i<cellPaths.Count).Select(i=>cellPaths[i]),StringComparer.OrdinalIgnoreCase),anchor>=0&&anchor<cellPaths.Count?cellPaths[anchor]:null,previewPath,mediaScroll.Offset.Y,manualScrollVersion,reloadMovedCount+removed.Count);
+    sealed record ReloadState(string Day,HashSet<string> Selected,string? Anchor,string? Preview,double Offset,long ScrollVersion,int Moved,PreviewRestore? PreviewState);
+    ReloadState CaptureReloadState()=>new(dates[current].Path,new HashSet<string>(selected.Where(i=>i>=0&&i<cellPaths.Count).Select(i=>cellPaths[i]),StringComparer.OrdinalIgnoreCase),anchor>=0&&anchor<cellPaths.Count?cellPaths[anchor]:null,previewPath,mediaScroll.Offset.Y,manualScrollVersion,reloadMovedCount+removed.Count,previewPath!=null?CapturePreview():null);
     void ClearMedia(){
         reloadMovedCount=0;ResetSelection();mediaScroll.Content=null;foreach(var b in bitmaps)b.Dispose();bitmaps.Clear();
         counts.Text="初期 0　現在 0　移動 0　選択 0";
@@ -109,7 +109,7 @@ public partial class MainWindow
                 }
                 rows.Children.Add(row);
             }
-            if(saved!=null){var restored=ReloadSelection.Restore(cellPaths,saved.Selected,saved.Anchor,saved.Preview);selected.UnionWith(restored.Selected);anchor=restored.Anchor;if(restored.Preview!=null)OpenPreview(restored.Preview);}
+            if(saved!=null){var restored=ReloadSelection.Restore(cellPaths,saved.Selected,saved.Anchor,saved.Preview);selected.UnionWith(restored.Selected);anchor=restored.Anchor;if(restored.Preview!=null)OpenPreview(restored.Preview,saved.PreviewState);}
             UpdateSelection();status.Text=$"{files.Length}件：画像サムネイル生成中";
             foreach(var item in pending){
                 if(token.IsCancellationRequested)return;
