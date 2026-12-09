@@ -77,7 +77,7 @@ public partial class MainWindow
             if(dates.Count==0){current=-1;ClearMedia();UpdateDateBar();status.Text="日付フォルダがありません";return;}
             int i=dates.FindIndex(x=>x.Date.ToString("yyyyMMdd",CultureInfo.InvariantCulture)==prefs.Date);
             ShowDate(i<0?0:i,saved);
-        }catch(Exception ex){if(version==scanVersion)status.Text="日付フォルダの確認に失敗しました："+ex.Message;}finally{if(version==scanVersion){scanningDates=false;reload.IsEnabled=true;}}
+        }catch(Exception ex){if(version==scanVersion){ClearThumbnails();status.Text="日付フォルダの確認に失敗しました："+ex.Message;}}finally{if(version==scanVersion){scanningDates=false;reload.IsEnabled=true;}}
     }
     sealed record ReloadState(string Day,HashSet<string> Selected,string? Anchor,string? Preview,double Offset,long ScrollVersion,int Moved,PreviewRestore? PreviewState,string? ScrollPath,double ScrollY);
     (string? Path,double Y) CaptureScrollAnchor(){for(int i=0;i<cells.Count;i++){if(removed.Contains(i))continue;var frame=cells[i].Frame;var point=frame.TranslatePoint(new Point(0,0),mediaScroll);if(point is Point p&&p.Y+frame.Bounds.Height>0&&p.Y<mediaScroll.Viewport.Height)return(cellPaths[i],p.Y);}return(null,0);}
@@ -121,11 +121,12 @@ public partial class MainWindow
                 try{
                     bool isVideo=videos.Contains(Path.GetExtension(item.Path));long duration=0;
                     var info=new FileInfo(item.Path);long length=info.Length,modified=info.LastWriteTimeUtc.Ticks;
-                    if(thumbnails.TryGetValue(item.Path,out var cached)&&cached.Length==length&&cached.Modified==modified){bitmap=cached.Bitmap;duration=cached.Duration;}
+                    if(thumbnails.TryGetValue(item.Path,out var cached)&&ReloadSelection.SameThumbnail(cached.Length,cached.Modified,length,modified)){bitmap=cached.Bitmap;duration=cached.Duration;}
                     else {if(thumbnails.Remove(item.Path,out var old))old.Bitmap.Dispose();
                     if(isVideo){var result=await VideoThumbnail(item.Path,token);bitmap=result.Bitmap;duration=result.Duration;}
                     else bitmap=await Task.Run(()=>{using var stream=new FileStream(item.Path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);return Bitmap.DecodeToWidth(stream,1024);},token);
                     if(token.IsCancellationRequested){bitmap.Dispose();return;}
+                    if(!File.Exists(item.Path)){bitmap.Dispose();continue;}
                     thumbnails[item.Path]=(length,modified,bitmap,duration);}
                     if(token.IsCancellationRequested)return;
                     bitmaps.Add(bitmap);item.Image.Source=bitmap;item.Label.IsVisible=isVideo;if(isVideo)item.Label.Text="▶ "+(duration>0?TimeSpan.FromMilliseconds(duration).ToString(@"hh\:mm\:ss"):"時間不明");
