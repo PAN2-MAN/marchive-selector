@@ -77,8 +77,9 @@ public partial class MainWindow
             ShowDate(i<0?0:i,saved);
         }catch(Exception ex){if(version==scanVersion)status.Text="日付フォルダの確認に失敗しました："+ex.Message;}finally{if(version==scanVersion){scanningDates=false;reload.IsEnabled=true;}}
     }
-    sealed record ReloadState(string Day,HashSet<string> Selected,string? Anchor,string? Preview,double Offset,long ScrollVersion,int Moved,PreviewRestore? PreviewState);
-    ReloadState CaptureReloadState()=>new(dates[current].Path,new HashSet<string>(selected.Where(i=>i>=0&&i<cellPaths.Count).Select(i=>cellPaths[i]),StringComparer.OrdinalIgnoreCase),anchor>=0&&anchor<cellPaths.Count?cellPaths[anchor]:null,previewPath,mediaScroll.Offset.Y,manualScrollVersion,reloadMovedCount+removed.Count,previewPath!=null?CapturePreview():null);
+    sealed record ReloadState(string Day,HashSet<string> Selected,string? Anchor,string? Preview,double Offset,long ScrollVersion,int Moved,PreviewRestore? PreviewState,string? ScrollPath,double ScrollY);
+    (string? Path,double Y) CaptureScrollAnchor(){for(int i=0;i<cells.Count;i++){if(removed.Contains(i))continue;var frame=cells[i].Frame;var point=frame.TranslatePoint(new Point(0,0),mediaScroll);if(point is Point p&&p.Y+frame.Bounds.Height>0&&p.Y<mediaScroll.Viewport.Height)return(cellPaths[i],p.Y);}return(null,0);}
+    ReloadState CaptureReloadState(){var scroll=CaptureScrollAnchor();return new(dates[current].Path,new HashSet<string>(selected.Where(i=>i>=0&&i<cellPaths.Count).Select(i=>cellPaths[i]),StringComparer.OrdinalIgnoreCase),anchor>=0&&anchor<cellPaths.Count?cellPaths[anchor]:null,previewPath,mediaScroll.Offset.Y,manualScrollVersion,reloadMovedCount+removed.Count,previewPath!=null?CapturePreview():null,scroll.Path,scroll.Y);}
     void ClearMedia(){
         reloadMovedCount=0;ResetSelection();mediaScroll.Content=null;foreach(var b in bitmaps)b.Dispose();bitmaps.Clear();
         counts.Text="初期 0　現在 0　移動 0　選択 0";
@@ -123,7 +124,7 @@ public partial class MainWindow
                 }catch(OperationCanceledException){return;}
                 catch{if(!token.IsCancellationRequested)item.Label.Text="メディアを読み込めません\n"+Path.GetFileName(item.Path);}
             }
-            if(saved!=null&&!token.IsCancellationRequested&&saved.ScrollVersion==manualScrollVersion){var restore=saved;Avalonia.Threading.Dispatcher.UIThread.Post(()=>{if(!token.IsCancellationRequested&&restore.ScrollVersion==manualScrollVersion&&ReferenceEquals(mediaScroll.Content,rows))mediaScroll.Offset=new Vector(0,Math.Clamp(restore.Offset,0,Math.Max(0,mediaScroll.Extent.Height-mediaScroll.Viewport.Height)));},Avalonia.Threading.DispatcherPriority.Background);}
+            if(saved!=null&&!token.IsCancellationRequested&&saved.ScrollVersion==manualScrollVersion){var restore=saved;Avalonia.Threading.Dispatcher.UIThread.Post(()=>{if(!token.IsCancellationRequested&&restore.ScrollVersion==manualScrollVersion&&ReferenceEquals(mediaScroll.Content,rows)){double target=restore.Offset;int index=cellPaths.FindIndex(p=>StringComparer.OrdinalIgnoreCase.Equals(p,restore.ScrollPath));if(index>=0&&!removed.Contains(index)&&cells[index].Frame.TranslatePoint(new Point(0,0),mediaScroll) is Point point)target=mediaScroll.Offset.Y+point.Y-restore.ScrollY;mediaScroll.Offset=new Vector(0,Math.Clamp(target,0,Math.Max(0,mediaScroll.Extent.Height-mediaScroll.Viewport.Height)));}},Avalonia.Threading.DispatcherPriority.Background);}
             if(!token.IsCancellationRequested&&!moveBusy)status.Text=$"{files.Length-removed.Count}件：一覧表示完了";
         }catch(OperationCanceledException){}
         catch(Exception ex){if(!token.IsCancellationRequested)status.Text="一覧の読み込みに失敗しました："+ex.Message;}
