@@ -22,10 +22,14 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
-      - shell: pwsh
+      - name: Automated tests
+        shell: pwsh
         run: |
           dotnet run --project tests/MoveTests.csproj -c Release
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Compile Windows application
+        shell: pwsh
+        run: |
           dotnet build app/Marchive.csproj -c Release -r win-x64
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - if: ${{ inputs.package || contains(github.event.head_commit.message, '[package]') }}
