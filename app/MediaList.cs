@@ -22,6 +22,8 @@ public partial class MainWindow
     bool settingDate;
     CancellationTokenSource? loadCancel;
     int scanVersion;
+    int reloadMovedCount;
+    bool scanningDates;
     readonly List<Bitmap> bitmaps=new();
     static readonly HashSet<string> images=new(StringComparer.OrdinalIgnoreCase){".jpg",".jpeg",".jfif",".png",".gif",".webp",".bmp",".tif",".tiff",".heic",".heif",".avif"};
     static readonly HashSet<string> videos=new(StringComparer.OrdinalIgnoreCase){".mp4",".mov",".webm",".avi",".mkv",".m4v",".wmv",".mpeg",".mpg"};
@@ -45,11 +47,11 @@ public partial class MainWindow
     }
     static bool IsLink(string p)=>(File.GetAttributes(p)&FileAttributes.ReparsePoint)!=0;
     async void ReloadDates(bool preserve=false){
-        if(moveBusy)return;
+        if(moveBusy||scanningDates)return;
         var saved=preserve&&current>=0&&current<dates.Count?CaptureReloadState():null;
         int version=++scanVersion;loadCancel?.Cancel();string source=prefs.Source;
-        dates.Clear();current=-1;ClearMedia();UpdateDateBar();
-        if(string.IsNullOrEmpty(source)){status.Text="環境設定で分類元を登録してください";return;}
+        scanningDates=true;reload.IsEnabled=false;dates.Clear();current=-1;ClearMedia();UpdateDateBar();
+        if(string.IsNullOrEmpty(source)){scanningDates=false;reload.IsEnabled=true;dates.Clear();current=-1;ClearMedia();UpdateDateBar();status.Text="環境設定で分類元を登録してください";return;}
         status.Text="日付フォルダを確認中";
         try{
             var found=await Task.Run(()=>{
@@ -69,21 +71,22 @@ public partial class MainWindow
             });
             if(version!=scanVersion)return;
             dates=found;
-            if(dates.Count==0){status.Text="日付フォルダがありません";return;}
+            scanningDates=false;reload.IsEnabled=true;
+            if(dates.Count==0){current=-1;ClearMedia();UpdateDateBar();status.Text="日付フォルダがありません";return;}
             int i=dates.FindIndex(x=>x.Date.ToString("yyyyMMdd",CultureInfo.InvariantCulture)==prefs.Date);
             ShowDate(i<0?0:i,saved);
-        }catch(Exception ex){if(version==scanVersion)status.Text="日付フォルダの確認に失敗しました："+ex.Message;}
+        }catch(Exception ex){if(version==scanVersion)status.Text="日付フォルダの確認に失敗しました："+ex.Message;}finally{if(version==scanVersion){scanningDates=false;reload.IsEnabled=true;}}
     }
-    sealed record ReloadState(string Day,HashSet<string> Selected,string? Anchor,string? Preview,double Offset,long ScrollVersion);
-    ReloadState CaptureReloadState()=>new(dates[current].Path,new HashSet<string>(selected.Where(i=>i>=0&&i<cellPaths.Count).Select(i=>cellPaths[i]),StringComparer.OrdinalIgnoreCase),anchor>=0&&anchor<cellPaths.Count?cellPaths[anchor]:null,previewPath,mediaScroll.Offset.Y,manualScrollVersion);
+    sealed record ReloadState(string Day,HashSet<string> Selected,string? Anchor,string? Preview,double Offset,long ScrollVersion,int Moved);
+    ReloadState CaptureReloadState()=>new(dates[current].Path,new HashSet<string>(selected.Where(i=>i>=0&&i<cellPaths.Count).Select(i=>cellPaths[i]),StringComparer.OrdinalIgnoreCase),anchor>=0&&anchor<cellPaths.Count?cellPaths[anchor]:null,previewPath,mediaScroll.Offset.Y,manualScrollVersion,reloadMovedCount+removed.Count);
     void ClearMedia(){
         ResetSelection();mediaScroll.Content=null;foreach(var b in bitmaps)b.Dispose();bitmaps.Clear();
         counts.Text="初期 0　現在 0　移動 0　選択 0";
     }
     async void ShowDate(int index,ReloadState? saved=null){
-        if(moveBusy||index<0||index>=dates.Count)return;
+        if(moveBusy||scanningDates||index<0||index>=dates.Count)return;
         loadCancel?.Cancel();var cts=new CancellationTokenSource();loadCancel=cts;var token=cts.Token;
-        current=index;var day=dates[index];if(saved!=null&&!StringComparer.OrdinalIgnoreCase.Equals(saved.Day,day.Path))saved=null;prefs.Date=day.Date.ToString("yyyyMMdd",CultureInfo.InvariantCulture);Schedule();UpdateDateBar();ClearMedia();
+        current=index;var day=dates[index];if(saved!=null&&!StringComparer.OrdinalIgnoreCase.Equals(saved.Day,day.Path))saved=null;prefs.Date=day.Date.ToString("yyyyMMdd",CultureInfo.InvariantCulture);Schedule();UpdateDateBar();ClearMedia();reloadMovedCount=saved?.Moved??0;
         status.Text="メディア一覧を読み込み中";
         try{
             var files=await Task.Run(()=>Directory.EnumerateFiles(day.Path).Where(p=>images.Contains(Path.GetExtension(p))||videos.Contains(Path.GetExtension(p))).OrderBy(p=>Path.GetFileName(p),StringComparer.OrdinalIgnoreCase).ToArray(),token);
