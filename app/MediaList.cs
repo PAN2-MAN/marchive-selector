@@ -25,6 +25,8 @@ public partial class MainWindow
     int reloadMovedCount;
     bool scanningDates;
     readonly List<Bitmap> bitmaps=new();
+    readonly Dictionary<string,(long Length,long Modified,Bitmap Bitmap,long Duration)> thumbnails=new(StringComparer.OrdinalIgnoreCase);
+    void ClearThumbnails(){foreach(var entry in thumbnails.Values)entry.Bitmap.Dispose();thumbnails.Clear();}
     static readonly HashSet<string> images=new(StringComparer.OrdinalIgnoreCase){".jpg",".jpeg",".jfif",".png",".gif",".webp",".bmp",".tif",".tiff",".heic",".heif",".avif"};
     static readonly HashSet<string> videos=new(StringComparer.OrdinalIgnoreCase){".mp4",".mov",".webm",".avi",".mkv",".m4v",".wmv",".mpeg",".mpg"};
     void BuildDateBar(StackPanel bar){
@@ -50,7 +52,7 @@ public partial class MainWindow
         if(moveBusy)return;
         var saved=preserve&&current>=0&&current<dates.Count?CaptureReloadState():null;
         int version=++scanVersion;loadCancel?.Cancel();string source=prefs.Source;
-        scanningDates=true;reload.IsEnabled=false;dates.Clear();current=-1;ClearMedia();UpdateDateBar();
+        scanningDates=true;reload.IsEnabled=false;dates.Clear();current=-1;ClearMedia(saved!=null);UpdateDateBar();
         if(string.IsNullOrEmpty(source)){scanningDates=false;reload.IsEnabled=true;dates.Clear();current=-1;ClearMedia();UpdateDateBar();status.Text="環境設定で分類元を登録してください";return;}
         status.Text="日付フォルダを確認中";
         try{
@@ -80,18 +82,19 @@ public partial class MainWindow
     sealed record ReloadState(string Day,HashSet<string> Selected,string? Anchor,string? Preview,double Offset,long ScrollVersion,int Moved,PreviewRestore? PreviewState,string? ScrollPath,double ScrollY);
     (string? Path,double Y) CaptureScrollAnchor(){for(int i=0;i<cells.Count;i++){if(removed.Contains(i))continue;var frame=cells[i].Frame;var point=frame.TranslatePoint(new Point(0,0),mediaScroll);if(point is Point p&&p.Y+frame.Bounds.Height>0&&p.Y<mediaScroll.Viewport.Height)return(cellPaths[i],p.Y);}return(null,0);}
     ReloadState CaptureReloadState(){var scroll=CaptureScrollAnchor();return new(dates[current].Path,new HashSet<string>(selected.Where(i=>i>=0&&i<cellPaths.Count).Select(i=>cellPaths[i]),StringComparer.OrdinalIgnoreCase),anchor>=0&&anchor<cellPaths.Count?cellPaths[anchor]:null,previewPath,mediaScroll.Offset.Y,manualScrollVersion,reloadMovedCount+removed.Count,previewPath!=null?CapturePreview():null,scroll.Path,scroll.Y);}
-    void ClearMedia(){
-        reloadMovedCount=0;ResetSelection();mediaScroll.Content=null;foreach(var b in bitmaps)b.Dispose();bitmaps.Clear();
+    void ClearMedia(bool retainThumbnails=false){
+        reloadMovedCount=0;ResetSelection();mediaScroll.Content=null;bitmaps.Clear();if(!retainThumbnails)ClearThumbnails();
         counts.Text="初期 0　現在 0　移動 0　選択 0";
     }
     async void ShowDate(int index,ReloadState? saved=null){
         if(moveBusy||scanningDates||index<0||index>=dates.Count)return;
         loadCancel?.Cancel();var cts=new CancellationTokenSource();loadCancel=cts;var token=cts.Token;
-        current=index;var day=dates[index];if(saved!=null&&!StringComparer.OrdinalIgnoreCase.Equals(saved.Day,day.Path))saved=null;prefs.Date=day.Date.ToString("yyyyMMdd",CultureInfo.InvariantCulture);Schedule();UpdateDateBar();ClearMedia();reloadMovedCount=saved?.Moved??0;
+        current=index;var day=dates[index];if(saved!=null&&!StringComparer.OrdinalIgnoreCase.Equals(saved.Day,day.Path))saved=null;prefs.Date=day.Date.ToString("yyyyMMdd",CultureInfo.InvariantCulture);Schedule();UpdateDateBar();ClearMedia(saved!=null);reloadMovedCount=saved?.Moved??0;
         status.Text="メディア一覧を読み込み中";
         try{
             var files=await Task.Run(()=>Directory.EnumerateFiles(day.Path).Where(p=>images.Contains(Path.GetExtension(p))||videos.Contains(Path.GetExtension(p))).OrderBy(p=>Path.GetFileName(p),StringComparer.OrdinalIgnoreCase).ToArray(),token);
             if(token.IsCancellationRequested)return;
+            foreach(var stale in thumbnails.Keys.Where(p=>!files.Contains(p,StringComparer.OrdinalIgnoreCase)).ToArray()){thumbnails[stale].Bitmap.Dispose();thumbnails.Remove(stale);}
             counts.Text=$"初期 {files.Length}　現在 {files.Length}　移動 0　選択 0";
             var rows=new StackPanel{Spacing=4,Margin=new Thickness(4)};
             mediaScroll.Content=rows;mediaScroll.Offset=new Vector(0,0);
@@ -117,9 +120,14 @@ public partial class MainWindow
                 Bitmap? bitmap=null;
                 try{
                     bool isVideo=videos.Contains(Path.GetExtension(item.Path));long duration=0;
+                    var info=new FileInfo(item.Path);long length=info.Length,modified=info.LastWriteTimeUtc.Ticks;
+                    if(thumbnails.TryGetValue(item.Path,out var cached)&&cached.Length==length&&cached.Modified==modified){bitmap=cached.Bitmap;duration=cached.Duration;}
+                    else {if(thumbnails.Remove(item.Path,out var old))old.Bitmap.Dispose();
                     if(isVideo){var result=await VideoThumbnail(item.Path,token);bitmap=result.Bitmap;duration=result.Duration;}
                     else bitmap=await Task.Run(()=>{using var stream=new FileStream(item.Path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);return Bitmap.DecodeToWidth(stream,1024);},token);
                     if(token.IsCancellationRequested){bitmap.Dispose();return;}
+                    thumbnails[item.Path]=(length,modified,bitmap,duration);}
+                    if(token.IsCancellationRequested)return;
                     bitmaps.Add(bitmap);item.Image.Source=bitmap;item.Label.IsVisible=isVideo;if(isVideo)item.Label.Text="▶ "+(duration>0?TimeSpan.FromMilliseconds(duration).ToString(@"hh\:mm\:ss"):"時間不明");
                 }catch(OperationCanceledException){return;}
                 catch{if(!token.IsCancellationRequested)item.Label.Text="メディアを読み込めません\n"+Path.GetFileName(item.Path);}
