@@ -20,7 +20,7 @@ public partial class MainWindow
     void ForgetClick(){beforeClick=null;lastClicked=-1;}
     void ResetSelection(){ForgetClick();selected.Clear();cells.Clear();cellPaths.Clear();removed.Clear();moving.Clear();anchor=-1;UpdateSelection();ClearPreview();}
     void UpdateSelection(){
-        for(int i=0;i<cells.Count;i++){bool on=selected.Contains(i);cells[i].Frame.BorderBrush=on?Brushes.DodgerBlue:Brushes.Transparent;cells[i].Mark.IsVisible=on;}
+        for(int i=0;i<cells.Count;i++){bool on=selected.Contains(i);cells[i].Frame.BorderBrush=on?Brushes.DodgerBlue:Brushes.Transparent;cells[i].Frame.BorderThickness=new Thickness(Math.Clamp(prefs.SelectionBorderWidth,2,12));cells[i].Mark.IsVisible=on;}
         counts.Text=$"初期 {cells.Count}　現在 {cells.Count-removed.Count}　移動 {removed.Count}　選択 {selected.Count}";
         clearSelection.IsEnabled=selected.Count>0;
     }

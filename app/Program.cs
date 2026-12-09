@@ -39,6 +39,7 @@ public class Preferences
     public System.Collections.Generic.List<Destination> Destinations {get;set;} = new();
     public int IconSize {get;set;} = 64;
     public int ScrollPercent {get;set;} = 100;
+    public int SelectionBorderWidth {get;set;} = 6;
 }
 public partial class MainWindow : Window
 {
@@ -98,12 +99,15 @@ public partial class MainWindow : Window
             var scrollValue=new Slider{Minimum=25,Maximum=500,TickFrequency=25,IsSnapToTickEnabled=true,Value=Math.Clamp(prefs.ScrollPercent,25,500)};
             var scrollLabel=new TextBlock{Text="ホイールスクロール量："+scrollValue.Value+"%"};
             scrollValue.PropertyChanged+=(_,e)=>{if(e.Property==Slider.ValueProperty)scrollLabel.Text="ホイールスクロール量："+scrollValue.Value+"%";};
+            var selectionBorder=new Slider{Minimum=2,Maximum=12,TickFrequency=1,IsSnapToTickEnabled=true,Value=Math.Clamp(prefs.SelectionBorderWidth,2,12)};
+            var selectionBorderLabel=new TextBlock{Text="選択枠の太さ："+selectionBorder.Value+"px"};
+            selectionBorder.PropertyChanged+=(_,e)=>{if(e.Property==Slider.ValueProperty)selectionBorderLabel.Text="選択枠の太さ："+selectionBorder.Value+"px";};
             var manage=new Button{Content="分類先管理"};
             manage.Click+=async (_,_)=>await ManageDestinations(dialog);
             var save=new Button {Content="保存"}; var cancel=new Button {Content="キャンセル"};
-            save.Click+=(_,_)=>{if(prefs.Source!=pending)prefs.Date="";prefs.Source=pending;prefs.Columns=columns.SelectedIndex+1;prefs.ScrollPercent=(int)scrollValue.Value;Save();dialog.Close();ReloadDates();};
+            save.Click+=(_,_)=>{if(prefs.Source!=pending)prefs.Date="";prefs.Source=pending;prefs.Columns=columns.SelectedIndex+1;prefs.ScrollPercent=(int)scrollValue.Value;prefs.SelectionBorderWidth=(int)selectionBorder.Value;UpdateSelection();Save();dialog.Close();ReloadDates();};
             cancel.Click+=(_,_)=>dialog.Close();
-            dialog.Content=new StackPanel {Margin=new Thickness(16),Spacing=10,Children={new TextBlock{Text="分類元"},source,choose,new TextBlock{Text="一覧の列数"},columns,scrollLabel,scrollValue,manage,new StackPanel{Orientation=Orientation.Horizontal,Spacing=8,Children={save,cancel}}}};
+            dialog.Content=new StackPanel {Margin=new Thickness(16),Spacing=10,Children={new TextBlock{Text="分類元"},source,choose,new TextBlock{Text="一覧の列数"},columns,scrollLabel,scrollValue,selectionBorderLabel,selectionBorder,manage,new StackPanel{Orientation=Orientation.Horizontal,Spacing=8,Children={save,cancel}}}};
             await dialog.ShowDialog(this);
         };
         timer.Tick+=(_,_)=>{timer.Stop();if(moveBusy){Schedule();return;}Save();};
