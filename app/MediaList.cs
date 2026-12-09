@@ -34,7 +34,7 @@ public partial class MainWindow
         mediaScroll.AddHandler(Avalonia.Input.InputElement.PointerPressedEvent,(_,e)=>{if(e.Source is Avalonia.Visual v){for(var node=v;node!=null;node=Avalonia.VisualTree.VisualExtensions.GetVisualParent(node)){if(node is Avalonia.Controls.Primitives.ScrollBar){manualScrollVersion++;break;}}}},Avalonia.Interactivity.RoutingStrategies.Tunnel);
         mediaScroll.AddHandler(Avalonia.Input.InputElement.KeyDownEvent,(_,e)=>{if(e.Key is Avalonia.Input.Key.Up or Avalonia.Input.Key.Down or Avalonia.Input.Key.PageUp or Avalonia.Input.Key.PageDown or Avalonia.Input.Key.Home or Avalonia.Input.Key.End)manualScrollVersion++;},Avalonia.Interactivity.RoutingStrategies.Tunnel);
         bar.Children.Add(previous);bar.Children.Add(calendar);bar.Children.Add(next);bar.Children.Add(reload);bar.Children.Add(counts);
-        bar.Children.Add(clearSelection);clearSelection.Click+=(_,_)=>{ForgetClick();selected.Clear();anchor=-1;UpdateSelection();};bar.Children.Add(new Button{Content="取り消し",IsEnabled=false});
+        bar.Children.Add(clearSelection);clearSelection.Click+=(_,_)=>{ForgetClick();selected.Clear();anchor=-1;UpdateSelection();};bar.Children.Add(undoButton);undoButton.Click+=(_,_)=>UndoLast();
         previous.Click+=(_,_)=>ShowDate(current-1);next.Click+=(_,_)=>ShowDate(current+1);reload.Click+=(_,_)=>ReloadDates(true);
         calendar.SelectedDateChanged+=(_,_)=>{
             if(moveBusy||settingDate||calendar.SelectedDate is not DateTime d)return;
@@ -45,7 +45,7 @@ public partial class MainWindow
     }
     void UpdateDateBar(){
         previous.IsEnabled=current>0;next.IsEnabled=current>=0&&current<dates.Count-1;
-        settingDate=true;calendar.SelectedDate=current>=0&&current<dates.Count?dates[current].Date:null;settingDate=false;
+        settingDate=true;calendar.SelectedDate=current>=0&&current<dates.Count?dates[current].Date:null;settingDate=false;UpdateUndo();
     }
     static bool IsLink(string p)=>(File.GetAttributes(p)&FileAttributes.ReparsePoint)!=0;
     async void ReloadDates(bool preserve=false){
@@ -77,7 +77,7 @@ public partial class MainWindow
             if(dates.Count==0){current=-1;ClearMedia();UpdateDateBar();status.Text="日付フォルダがありません";return;}
             int i=dates.FindIndex(x=>x.Date.ToString("yyyyMMdd",CultureInfo.InvariantCulture)==prefs.Date);
             ShowDate(i<0?0:i,saved);
-        }catch(Exception ex){if(version==scanVersion){ClearThumbnails();status.Text="日付フォルダの確認に失敗しました："+ex.Message;}}finally{if(version==scanVersion){scanningDates=false;reload.IsEnabled=true;}}
+        }catch(Exception ex){if(version==scanVersion){ClearThumbnails();status.Text="日付フォルダの確認に失敗しました："+ex.Message;}}finally{if(version==scanVersion){scanningDates=false;reload.IsEnabled=true;UpdateUndo();}}
     }
     sealed record ReloadState(string Day,HashSet<string> Selected,string? Anchor,string? Preview,double Offset,long ScrollVersion,int Moved,PreviewRestore? PreviewState,string? ScrollPath,double ScrollY);
     (string? Path,double Y) CaptureScrollAnchor(){for(int i=0;i<cells.Count;i++){if(removed.Contains(i))continue;var frame=cells[i].Frame;var point=frame.TranslatePoint(new Point(0,0),mediaScroll);if(point is Point p&&p.Y+frame.Bounds.Height>0&&p.Y<mediaScroll.Viewport.Height)return(cellPaths[i],p.Y);}return(null,0);}
