@@ -31,7 +31,7 @@ public partial class MainWindow
         mediaScroll.AddHandler(Avalonia.Input.InputElement.KeyDownEvent,(_,e)=>{if(e.Key is Avalonia.Input.Key.Up or Avalonia.Input.Key.Down or Avalonia.Input.Key.PageUp or Avalonia.Input.Key.PageDown or Avalonia.Input.Key.Home or Avalonia.Input.Key.End)manualScrollVersion++;},Avalonia.Interactivity.RoutingStrategies.Tunnel);
         bar.Children.Add(previous);bar.Children.Add(calendar);bar.Children.Add(next);bar.Children.Add(reload);bar.Children.Add(counts);
         bar.Children.Add(clearSelection);clearSelection.Click+=(_,_)=>{ForgetClick();selected.Clear();anchor=-1;UpdateSelection();};bar.Children.Add(new Button{Content="取り消し",IsEnabled=false});
-        previous.Click+=(_,_)=>ShowDate(current-1);next.Click+=(_,_)=>ShowDate(current+1);reload.Click+=(_,_)=>ReloadDates();
+        previous.Click+=(_,_)=>ShowDate(current-1);next.Click+=(_,_)=>ShowDate(current+1);reload.Click+=(_,_)=>ReloadDates(true);
         calendar.SelectedDateChanged+=(_,_)=>{
             if(moveBusy||settingDate||calendar.SelectedDate is not DateTime d)return;
             int i=dates.FindIndex(x=>x.Date==d.Date);
@@ -44,8 +44,9 @@ public partial class MainWindow
         settingDate=true;calendar.SelectedDate=current>=0&&current<dates.Count?dates[current].Date:null;settingDate=false;
     }
     static bool IsLink(string p)=>(File.GetAttributes(p)&FileAttributes.ReparsePoint)!=0;
-    async void ReloadDates(){
+    async void ReloadDates(bool preserve=false){
         if(moveBusy)return;
+        var saved=preserve&&current>=0&&current<dates.Count?CaptureReloadState():null;
         int version=++scanVersion;loadCancel?.Cancel();string source=prefs.Source;
         dates.Clear();current=-1;ClearMedia();UpdateDateBar();
         if(string.IsNullOrEmpty(source)){status.Text="環境設定で分類元を登録してください";return;}
@@ -70,17 +71,19 @@ public partial class MainWindow
             dates=found;
             if(dates.Count==0){status.Text="日付フォルダがありません";return;}
             int i=dates.FindIndex(x=>x.Date.ToString("yyyyMMdd",CultureInfo.InvariantCulture)==prefs.Date);
-            ShowDate(i<0?0:i);
+            ShowDate(i<0?0:i,saved);
         }catch(Exception ex){if(version==scanVersion)status.Text="日付フォルダの確認に失敗しました："+ex.Message;}
     }
+    sealed record ReloadState(string Day,HashSet<string> Selected,string? Anchor,string? Preview,double Offset,long ScrollVersion);
+    ReloadState CaptureReloadState()=>new(dates[current].Path,new HashSet<string>(selected.Where(i=>i>=0&&i<cellPaths.Count).Select(i=>cellPaths[i]),StringComparer.OrdinalIgnoreCase),anchor>=0&&anchor<cellPaths.Count?cellPaths[anchor]:null,previewPath,mediaScroll.Offset.Y,manualScrollVersion);
     void ClearMedia(){
         ResetSelection();mediaScroll.Content=null;foreach(var b in bitmaps)b.Dispose();bitmaps.Clear();
         counts.Text="初期 0　現在 0　移動 0　選択 0";
     }
-    async void ShowDate(int index){
+    async void ShowDate(int index,ReloadState? saved=null){
         if(moveBusy||index<0||index>=dates.Count)return;
         loadCancel?.Cancel();var cts=new CancellationTokenSource();loadCancel=cts;var token=cts.Token;
-        current=index;var day=dates[index];prefs.Date=day.Date.ToString("yyyyMMdd",CultureInfo.InvariantCulture);Schedule();UpdateDateBar();ClearMedia();
+        current=index;var day=dates[index];if(saved!=null&&!StringComparer.OrdinalIgnoreCase.Equals(saved.Day,day.Path))saved=null;prefs.Date=day.Date.ToString("yyyyMMdd",CultureInfo.InvariantCulture);Schedule();UpdateDateBar();ClearMedia();
         status.Text="メディア一覧を読み込み中";
         try{
             var files=await Task.Run(()=>Directory.EnumerateFiles(day.Path).Where(p=>images.Contains(Path.GetExtension(p))||videos.Contains(Path.GetExtension(p))).OrderBy(p=>Path.GetFileName(p),StringComparer.OrdinalIgnoreCase).ToArray(),token);
@@ -103,6 +106,7 @@ public partial class MainWindow
                 }
                 rows.Children.Add(row);
             }
+            if(saved!=null){for(int j=0;j<cellPaths.Count;j++){if(saved.Selected.Contains(cellPaths[j]))selected.Add(j);if(StringComparer.OrdinalIgnoreCase.Equals(saved.Anchor,cellPaths[j]))anchor=j;}if(saved.Preview!=null&&cellPaths.Contains(saved.Preview,StringComparer.OrdinalIgnoreCase))OpenPreview(saved.Preview);}
             UpdateSelection();status.Text=$"{files.Length}件：画像サムネイル生成中";
             foreach(var item in pending){
                 if(token.IsCancellationRequested)return;
@@ -116,6 +120,7 @@ public partial class MainWindow
                 }catch(OperationCanceledException){return;}
                 catch{if(!token.IsCancellationRequested)item.Label.Text="メディアを読み込めません\n"+Path.GetFileName(item.Path);}
             }
+            if(saved!=null&&!token.IsCancellationRequested&&saved.ScrollVersion==manualScrollVersion){var restore=saved;Avalonia.Threading.Dispatcher.UIThread.Post(()=>{if(!token.IsCancellationRequested&&restore.ScrollVersion==manualScrollVersion&&ReferenceEquals(mediaScroll.Content,rows))mediaScroll.Offset=new Vector(0,Math.Clamp(restore.Offset,0,Math.Max(0,mediaScroll.Extent.Height-mediaScroll.Viewport.Height)));},Avalonia.Threading.DispatcherPriority.Background);}
             if(!token.IsCancellationRequested&&!moveBusy)status.Text=$"{files.Length-removed.Count}件：一覧表示完了";
         }catch(OperationCanceledException){}
         catch(Exception ex){if(!token.IsCancellationRequested)status.Text="一覧の読み込みに失敗しました："+ex.Message;}
