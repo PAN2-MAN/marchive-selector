@@ -116,6 +116,6 @@ public partial class MainWindow
             if(!v.Player.Play())throw new InvalidDataException("再生開始に失敗しました");
             if(videoSpeed.SelectedItem is double speed)v.Player.SetRate((float)speed);
             videoTimer.Start();
-        }catch(Exception){if(version==previewVersion){ClearPreview();previewInfo.Text="動画を読み込めません："+Path.GetFileName(path);await ReportUnreadableMedia(path,"動画");}}
+        }catch(Exception){if(version==previewVersion){ClearPreview();previewInfo.Text="動画の読み込みに失敗しました："+Path.GetFileName(path);await ReportUnreadableMedia(path,"動画");}}
     }
 }
