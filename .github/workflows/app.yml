@@ -1,11 +1,11 @@
 name: Portable application
 on:
-  push:
-    paths:
-      - 'app/**'
-      - 'tests/**'
-      - '.github/workflows/app.yml'
   workflow_dispatch:
+    inputs:
+      package:
+        description: 'Generate portable ZIP artifact'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -23,13 +23,19 @@ jobs:
         run: |
           dotnet run --project tests/MoveTests.csproj -c Release
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet build app/Marchive.csproj -c Release -r win-x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - if: ${{ inputs.package }}
+        shell: pwsh
+        run: |
           dotnet publish app/Marchive.csproj -c Release -r win-x64 --self-contained true -o "dist/アプリ本体"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (!(Test-Path "dist/アプリ本体/キャラ振り分けツール.exe")) { throw "Executable missing" }
           Rename-Item -LiteralPath "dist/アプリ本体/キャラ振り分けツール.exe" -NewName "0-キャラ振り分けツール.exe" -ErrorAction Stop
           if (!(Test-Path "dist/アプリ本体/0-キャラ振り分けツール.exe")) { throw "Launcher missing" }
-      - uses: actions/upload-artifact@v4
+      - if: ${{ inputs.package }}
+        uses: actions/upload-artifact@v4
         with:
-          name: chara-sorter-dev-007-restart-003
+          name: chara-sorter-${{ github.run_number }}-${{ github.run_attempt }}
           path: dist/
           if-no-files-found: error
