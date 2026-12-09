@@ -17,6 +17,17 @@ public partial class MainWindow {
     string? previewPath;
     string? lastDestination;
     int lastMoveCount;
+    long manualScrollVersion;
+    void CenterAfterMove(int index,long version,object? content){
+        Avalonia.Threading.Dispatcher.UIThread.Post(()=>{
+            if(version!=manualScrollVersion||!ReferenceEquals(content,mediaScroll.Content)||index<0||index>=cells.Count||removed.Contains(index)||moving.Contains(index))return;
+            var frame=cells[index].Frame;
+            var point=frame.TranslatePoint(new Point(0,frame.Bounds.Height/2),mediaScroll);
+            if(point is not Point center)return;
+            var offset=mediaScroll.Offset;
+            mediaScroll.Offset=new Vector(offset.X,Math.Clamp(offset.Y+center.Y-mediaScroll.Viewport.Height/2,0,Math.Max(0,mediaScroll.Extent.Height-mediaScroll.Viewport.Height)));
+        },Avalonia.Threading.DispatcherPriority.Background);
+    }
     async void QueueMove(string root,int[] indices){
         var batch=indices.Where(i=>i>=0&&i<cellPaths.Count&&!removed.Contains(i)&&!moving.Contains(i)).Distinct().ToArray();
         if(batch.Length==0)return;
@@ -25,6 +36,7 @@ public partial class MainWindow {
         if(moveBusy)return;
         moveBusy=true;previous.IsEnabled=false;next.IsEnabled=false;reload.IsEnabled=false;calendar.IsEnabled=false;
         var errors=new List<string>();
+        long scrollVersion=manualScrollVersion;var scrollContent=mediaScroll.Content;int highestMoved=-1;
         try{
             while(moveQueue.Count>0){
                 var job=moveQueue.Dequeue();int success=0;
@@ -40,13 +52,14 @@ public partial class MainWindow {
                         if(collisions.Any(c=>c.Index==i)&&!accepted.Contains(i)){cells[i].Frame.Opacity=1;continue;}
                         await Task.Run(()=>MoveRules.MoveOne(file,job.Root,prefs.Source,accepted.Contains(i)));
                         RecordTiming("ファイル移動",sw.ElapsedMilliseconds);
-                        removed.Add(i);cells[i].Frame.IsVisible=false;success++;
+                        removed.Add(i);cells[i].Frame.IsVisible=false;success++;highestMoved=Math.Max(highestMoved,i);
                     }catch(Exception ex){errors.Add(Path.GetFileName(file)+"："+ex.Message);cells[i].Frame.Opacity=1;cells[i].Frame.Background=Brushes.DarkRed;}
                     finally{moving.Remove(i);selected.Remove(i);UpdateSelection();}
                 }
                 if(success>0){lastDestination=job.Root;lastMoveCount=success;UpdateDestinationHighlight();}
             }
         }finally{moveBusy=false;reload.IsEnabled=true;calendar.IsEnabled=true;UpdateDateBar();}
+        if(highestMoved>=0)CenterAfterMove(ScrollAnchor.Find(cells.Count,highestMoved,i=>removed.Contains(i)||moving.Contains(i)),scrollVersion,scrollContent);
         status.Text=errors.Count==0?"移動完了":"移動失敗 "+errors.Count+"件";
         if(errors.Count>0){
             var w=new Window{Title="移動結果",Width=650,Height=400,WindowStartupLocation=WindowStartupLocation.CenterOwner};
