@@ -22,7 +22,7 @@ public partial class MainWindow {
         void Update(){execute.IsEnabled=choices.Count==collisions.Count&&choices.All(c=>c.Left.IsChecked==true&&c.Right.IsChecked==true);}
         async Task<Control> Side(string path,CheckBox check){
             Bitmap? b=null;
-            try{if(videos.Contains(Path.GetExtension(path)))b=(await VideoThumbnail(path,CancellationToken.None)).Bitmap;else b=await Task.Run(()=>{using var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);return Bitmap.DecodeToWidth(stream,400);});}catch{}
+            try{if(videos.Contains(Path.GetExtension(path)))b=(await VideoThumbnail(path,CancellationToken.None,Math.Clamp(prefs.VideoThumbnailPercent,0,100))).Bitmap;else b=await Task.Run(()=>{using var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);return Bitmap.DecodeToWidth(stream,400);});}catch{}
             if(b!=null)bitmaps.Add(b);
             return new StackPanel{Spacing=4,Children={check,new Image{Source=b,Height=180,Stretch=Stretch.Uniform},new TextBlock{Text=Path.GetFileName(path),TextWrapping=TextWrapping.Wrap},new TextBlock{Text=b==null?"プレビューなし":""}}};
         }

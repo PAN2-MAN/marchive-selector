@@ -58,7 +58,7 @@ public partial class MainWindow
         public void Dispose(){Player.Stop();Player.Dispose();media.Dispose();Marshal.FreeHGlobal(buffer);}
     }
     static WriteableBitmap FrameBitmap(LocalVideo v)=>new(new PixelSize(v.Width,v.Height),new Vector(96,96),PixelFormat.Bgra8888,AlphaFormat.Opaque);
-    async Task<(Bitmap Bitmap,long Duration)> VideoThumbnail(string path,CancellationToken token){
+    async Task<(Bitmap Bitmap,long Duration)> VideoThumbnail(string path,CancellationToken token,int framePercent){
         var v=await Task.Run(()=>new LocalVideo(Engine(),path,1024),token);
         try{
         await Task.Run(()=>{
@@ -66,7 +66,7 @@ public partial class MainWindow
             var until=DateTime.UtcNow.AddSeconds(5);
             while(!v.HasFrame&&DateTime.UtcNow<until){token.ThrowIfCancellationRequested();Thread.Sleep(40);}
             if(!v.HasFrame)throw new InvalidDataException("動画フレームを取得できません");
-            if(v.Duration>0){v.Player.Time=(long)(v.Duration*0.1);Thread.Sleep(350);}
+            if(v.Duration>0){v.Player.Time=(long)(v.Duration*Math.Clamp(framePercent,0,100)/100.0);Thread.Sleep(350);}
             token.ThrowIfCancellationRequested();
         },token);
         var b=FrameBitmap(v);v.CopyTo(b);return(b,v.Duration);

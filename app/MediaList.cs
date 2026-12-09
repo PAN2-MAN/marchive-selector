@@ -107,7 +107,7 @@ public partial class MainWindow
                 Bitmap? bitmap=null;
                 try{
                     bool isVideo=videos.Contains(Path.GetExtension(item.Path));long duration=0;
-                    if(isVideo){var result=await VideoThumbnail(item.Path,token);bitmap=result.Bitmap;duration=result.Duration;}
+                    if(isVideo){var result=await VideoThumbnail(item.Path,token,Math.Clamp(prefs.VideoThumbnailPercent,0,100));bitmap=result.Bitmap;duration=result.Duration;}
                     else bitmap=await Task.Run(()=>{using var stream=new FileStream(item.Path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);return Bitmap.DecodeToWidth(stream,1024);},token);
                     if(token.IsCancellationRequested){bitmap.Dispose();return;}
                     bitmaps.Add(bitmap);item.Image.Source=bitmap;item.Label.IsVisible=isVideo;if(isVideo)item.Label.Text="▶ "+(duration>0?TimeSpan.FromMilliseconds(duration).ToString(@"hh\:mm\:ss"):"時間不明");
