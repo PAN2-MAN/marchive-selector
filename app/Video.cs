@@ -109,7 +109,7 @@ public partial class MainWindow
         var v=activeVideo;activeVideo=null;videoFrame=null;
         if(v!=null){var prior=videoRelease;videoRelease=Task.Run(async()=>{await prior;v.Dispose();});}
     }
-    async void OpenVideo(string path,int version){
+    async void OpenVideo(string path,int version,PreviewRestore? restore=null){
         previewInfo.Text="動画読み込み中";
         try{
             await videoRelease;
@@ -117,11 +117,12 @@ public partial class MainWindow
             var v=await Task.Run(()=>new LocalVideo(Engine(),path,1920));
             if(version!=previewVersion){await Task.Run(()=>v.Dispose());return;}
             activeVideo=v;videoFrame=FrameBitmap(v);original=videoFrame;previewImage.Source=videoFrame;
-            videoBar.IsVisible=true;FitPreview();
+            videoBar.IsVisible=true;FitPreview();RestorePreview(restore);
             v.Player.Mute=muteVideo.IsChecked==true;
             if(!v.Player.Play())throw new InvalidDataException("再生開始に失敗しました");
             if(videoSpeed.SelectedItem is double speed)v.Player.SetRate((float)speed);
             videoTimer.Start();
+            if(restore?.Time is long time&&time>=0){for(int attempt=0;attempt<50&&!v.HasFrame;attempt++){await Task.Delay(40);if(version!=previewVersion||activeVideo!=v)return;}if(version!=previewVersion||activeVideo!=v)return;if(v.HasFrame){if(v.Duration>0)v.Player.Time=Math.Clamp(time,0,Math.Max(0,v.Duration-1));if(restore.Paused)v.Player.SetPause(true);}}
         }catch(Exception){if(version==previewVersion){ClearPreview();previewInfo.Text="動画を読み込めません："+Path.GetFileName(path);}}
     }
 }
