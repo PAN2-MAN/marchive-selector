@@ -116,12 +116,12 @@ public partial class MainWindow : Window
                 Margin=new Thickness(16),
                 Spacing=10,
                 Children={
-                    new TextBlock{Text="分類元"},source,choose,
+                    new TextBlock{Text="分類元"},source,
+                    new StackPanel{Orientation=Orientation.Horizontal,Spacing=8,Children={choose,manage}},
                     new TextBlock{Text="一覧の列数"},columns,
                     scrollLabel,scrollValue,
                     selectionBorderLabel,selectionBorder,
-                    thumbnailPositionLabel,thumbnailPosition,
-                    manage
+                    thumbnailPositionLabel,thumbnailPosition
                 }
             };
             var settingsActions = new StackPanel {
