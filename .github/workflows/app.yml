@@ -30,6 +30,6 @@ jobs:
           if (!(Test-Path "dist/アプリ本体/0-キャラ振り分けツール.exe")) { throw "Launcher missing" }
       - uses: actions/upload-artifact@v4
         with:
-          name: chara-sorter-dev-007-restart-002
+          name: chara-sorter-dev-007-restart-003
           path: dist/
           if-no-files-found: error
