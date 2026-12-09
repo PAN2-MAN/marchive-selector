@@ -58,7 +58,7 @@ public partial class MainWindow
             {
                 var result=await VideoThumbnail(path,CancellationToken.None);
                 result.Bitmap.Dispose();
-                info+="\n動画時間："+(result.Duration>0?TimeSpan.FromMilliseconds(result.Duration).ToString(@"hh\\:mm\\:ss"):"取得できません");
+                info+="\n動画時間："+(result.Duration>0?TimeSpan.FromMilliseconds(result.Duration).ToString(@"hh\:mm\:ss"):"取得できません");
             }
             catch{info+="\n動画時間：取得できません";}
         }
