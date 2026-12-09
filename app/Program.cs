@@ -111,7 +111,35 @@ public partial class MainWindow : Window
             var save=new Button {Content="保存"}; var cancel=new Button {Content="キャンセル"};
             save.Click+=(_,_)=>{if(prefs.Source!=pending)prefs.Date="";prefs.Source=pending;prefs.Columns=columns.SelectedIndex+1;prefs.ScrollPercent=(int)scrollValue.Value;prefs.SelectionBorderWidth=(int)selectionBorder.Value;prefs.VideoThumbnailPercent=(int)thumbnailPosition.Value;UpdateSelection();Save();dialog.Close();ReloadDates();};
             cancel.Click+=(_,_)=>dialog.Close();
-            dialog.Content=new StackPanel {Margin=new Thickness(16),Spacing=10,Children={new TextBlock{Text="分類元"},source,choose,new TextBlock{Text="一覧の列数"},columns,scrollLabel,scrollValue,selectionBorderLabel,selectionBorder,thumbnailPositionLabel,thumbnailPosition,manage,new StackPanel{Orientation=Orientation.Horizontal,Spacing=8,Children={save,cancel}}}};
+
+            var settingsFields = new StackPanel {
+                Margin=new Thickness(16),
+                Spacing=10,
+                Children={
+                    new TextBlock{Text="分類元"},source,choose,
+                    new TextBlock{Text="一覧の列数"},columns,
+                    scrollLabel,scrollValue,
+                    selectionBorderLabel,selectionBorder,
+                    thumbnailPositionLabel,thumbnailPosition,
+                    manage
+                }
+            };
+            var settingsActions = new StackPanel {
+                Orientation=Orientation.Horizontal,
+                Spacing=8,
+                Margin=new Thickness(16,8,16,16),
+                HorizontalAlignment=HorizontalAlignment.Right,
+                Children={save,cancel}
+            };
+            var settingsLayout = new Grid { RowDefinitions=new RowDefinitions("*,Auto") };
+            settingsLayout.Children.Add(new ScrollViewer {
+                HorizontalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+                VerticalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+                Content=settingsFields
+            });
+            Grid.SetRow(settingsActions,1);
+            settingsLayout.Children.Add(settingsActions);
+            dialog.Content=settingsLayout;
             await dialog.ShowDialog(this);
         };
         timer.Tick+=(_,_)=>{timer.Stop();if(moveBusy){Schedule();return;}Save();};
