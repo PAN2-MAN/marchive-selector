@@ -26,6 +26,16 @@ internal static class MoveRules {
         CheckAncestors(folder);
         return target;
     }
+    public static void UndoOne(string original,string moved,string source,string destination){
+        original=Path.GetFullPath(original);moved=Path.GetFullPath(moved);
+        if(!Inside(original,source)||!Inside(moved,destination)||Inside(destination,source)||Inside(source,destination))throw new IOException("復元範囲が不正です");
+        if(!string.Equals(Path.GetPathRoot(original),Path.GetPathRoot(moved),StringComparison.OrdinalIgnoreCase))throw new IOException("別ドライブへの復元はできません");
+        if(!File.Exists(moved)||File.Exists(original)||Directory.Exists(original))throw new IOException("復元元の消失または同名衝突");
+        CheckAncestors(Path.GetDirectoryName(original)!);CheckAncestors(Path.GetDirectoryName(moved)!);
+        if((File.GetAttributes(moved)&FileAttributes.ReparsePoint)!=0)throw new IOException("リンクファイルは復元できません");
+        Directory.CreateDirectory(Path.GetDirectoryName(original)!);CheckAncestors(Path.GetDirectoryName(original)!);
+        File.Move(moved,original,false);
+    }
     public static string MoveOne(string file,string root,string source,bool keepBoth=false){
         string target=Target(file,root,source),folder=Path.GetDirectoryName(target)!;
         if(keepBoth){string stem=Path.GetFileNameWithoutExtension(target),ext=Path.GetExtension(target);for(int n=1;File.Exists(target)||Directory.Exists(target);n++)target=Path.Combine(folder,stem+"-"+n.ToString("D2")+ext);}
