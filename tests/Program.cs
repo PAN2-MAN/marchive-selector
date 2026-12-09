@@ -35,3 +35,6 @@ Assert(restored.Selected.Count==0&&restored.Anchor==-1&&restored.Preview=="a.jpg
 Assert(ReloadSelection.SameThumbnail(100,200,100,200),"thumbnail unchanged");
 Assert(!ReloadSelection.SameThumbnail(100,200,101,200),"thumbnail length changed");
 Assert(!ReloadSelection.SameThumbnail(100,200,100,201),"thumbnail timestamp changed");
+
+var undoRoot=Path.Combine(Path.GetTempPath(),"undo-test-"+Guid.NewGuid().ToString("N"));
+try{var s=Path.Combine(undoRoot,"source");var d=Path.Combine(undoRoot,"destination");Directory.CreateDirectory(s);Directory.CreateDirectory(d);var original=Path.Combine(s,"2026","12","08","a.jpg");var moved=Path.Combine(d,"a.jpg");File.WriteAllText(moved,"dummy");MoveRules.UndoOne(original,moved,s,d);Assert(File.ReadAllText(original)=="dummy"&&!File.Exists(moved),"undo recreates missing day");File.WriteAllText(moved,"other");bool blocked=false;try{MoveRules.UndoOne(original,moved,s,d);}catch(IOException){blocked=true;}Assert(blocked&&File.ReadAllText(original)=="dummy"&&File.ReadAllText(moved)=="other","undo collision preserves both");blocked=false;try{MoveRules.UndoOne(Path.Combine(undoRoot,"outside.jpg"),moved,s,d);}catch(IOException){blocked=true;}Assert(blocked&&File.Exists(moved),"undo rejects outside source");}finally{Directory.Delete(undoRoot,true);}
