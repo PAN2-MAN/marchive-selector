@@ -14,3 +14,9 @@ Assert(Path.GetFileName(first)=="20261208_a-01.jpg"&&File.ReadAllText(existing)=
 var second=MoveRules.MoveOne(Make("20261208_a.jpg"),dst,src,true);
 Assert(Path.GetFileName(second)=="20261208_a-02.jpg"&&File.ReadAllText(first)=="dummy","skip occupied suffix");
 }finally{Directory.Delete(root,true);}
+
+Assert(ScrollAnchor.Find(7,4,i=>i==2||i==4)==3,"scroll previous surviving");
+Assert(ScrollAnchor.Find(4,1,i=>i<=1)==2,"scroll next fallback");
+Assert(ScrollAnchor.Find(2,1,i=>true)==-1,"scroll empty");
+Assert(ScrollAnchor.Find(5,3,i=>i==3)==2,"scroll failed item remains eligible");
+Assert(ScrollAnchor.Find(5,3,i=>i>=1&&i<=3)==0,"scroll skips unavailable");
