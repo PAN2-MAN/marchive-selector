@@ -82,12 +82,13 @@ public partial class MainWindow
     readonly Slider videoSeek=new(){Minimum=0,Maximum=100,Width=150};
     readonly StackPanel videoBar=new(){Orientation=Avalonia.Layout.Orientation.Horizontal,Spacing=4,IsVisible=false};
     bool updatingSeek;
+    long videoInteractionVersion;
     Control BuildVideoBar(){
         videoBar.Children.Add(playPause);videoBar.Children.Add(videoSeek);videoBar.Children.Add(videoSpeed);videoBar.Children.Add(muteVideo);videoBar.Children.Add(loopVideo);
         playPause.Click+=(_,_)=>ToggleVideoPlayback();
         muteVideo.IsCheckedChanged+=(_,_)=>{if(activeVideo!=null)activeVideo.Player.Mute=muteVideo.IsChecked==true;};
-        videoSpeed.SelectionChanged+=(_,_)=>{if(activeVideo!=null&&videoSpeed.SelectedItem is double speed)activeVideo.Player.SetRate((float)speed);};
-        videoSeek.PropertyChanged+=(_,e)=>{if(e.Property==Slider.ValueProperty&&!updatingSeek&&activeVideo!=null&&activeVideo.Duration>0)activeVideo.Player.Time=(long)(activeVideo.Duration*videoSeek.Value/100);};
+        videoSpeed.SelectionChanged+=(_,_)=>{videoInteractionVersion++;if(activeVideo!=null&&videoSpeed.SelectedItem is double speed)activeVideo.Player.SetRate((float)speed);};
+        videoSeek.PropertyChanged+=(_,e)=>{if(e.Property==Slider.ValueProperty&&!updatingSeek&&activeVideo!=null&&activeVideo.Duration>0){videoInteractionVersion++;activeVideo.Player.Time=(long)(activeVideo.Duration*videoSeek.Value/100);}};
         videoTimer.Tick+=(_,_)=>{
             var v=activeVideo;if(v==null||videoFrame==null)return;
             if(v.CopyTo(videoFrame))previewImage.InvalidateVisual();
@@ -98,7 +99,7 @@ public partial class MainWindow
         return videoBar;
     }
     void ToggleVideoPlayback(){
-        var v=activeVideo;if(v==null)return;
+        videoInteractionVersion++;var v=activeVideo;if(v==null)return;
         if(v.Player.IsPlaying)v.Player.SetPause(true);
         else if(v.Player.State==VLCState.Paused)v.Player.SetPause(false);
         else if(v.Player.State==VLCState.Ended||v.Player.State==VLCState.Stopped){v.Player.Stop();v.Player.Play();if(videoSpeed.SelectedItem is double speed)v.Player.SetRate((float)speed);}
@@ -122,7 +123,7 @@ public partial class MainWindow
             if(!v.Player.Play())throw new InvalidDataException("再生開始に失敗しました");
             if(videoSpeed.SelectedItem is double speed)v.Player.SetRate((float)speed);
             videoTimer.Start();
-            if(restore?.Time is long time&&time>=0){for(int attempt=0;attempt<50&&!v.HasFrame;attempt++){await Task.Delay(40);if(version!=previewVersion||activeVideo!=v)return;}if(version!=previewVersion||activeVideo!=v)return;if(v.HasFrame){if(v.Duration>0)v.Player.Time=Math.Clamp(time,0,Math.Max(0,v.Duration-1));if(restore.Paused)v.Player.SetPause(true);}}
+            if(restore?.Time is long time&&time>=0){long interaction=videoInteractionVersion;for(int attempt=0;attempt<50&&!v.HasFrame;attempt++){await Task.Delay(40);if(version!=previewVersion||activeVideo!=v||interaction!=videoInteractionVersion)return;}if(version!=previewVersion||activeVideo!=v||interaction!=videoInteractionVersion)return;if(v.HasFrame){if(v.Duration>0)v.Player.Time=Math.Clamp(time,0,Math.Max(0,v.Duration-1));if(restore.Paused)v.Player.SetPause(true);}}
         }catch(Exception){if(version==previewVersion){ClearPreview();previewInfo.Text="動画を読み込めません："+Path.GetFileName(path);}}
     }
 }
