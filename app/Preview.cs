@@ -34,6 +34,13 @@ public partial class MainWindow
         var mark=new TextBlock{Text="✓",Foreground=Brushes.White,Background=Brushes.DodgerBlue,FontSize=16,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,IsVisible=false,IsHitTestVisible=false};
         var grid=new Grid{Children={child,mark}};
         var frame=new Border{BorderThickness=new Thickness(6),BorderBrush=Brushes.Transparent,Background=Brushes.Transparent,Child=grid,VerticalAlignment=VerticalAlignment.Top};
+        var contextMenu=new ContextMenu();
+        contextMenu.Items.Add(FileAction("エクスプローラーで表示",()=>ShowInExplorer(path)));
+        contextMenu.Items.Add(FileAction("既定のアプリで開く",()=>OpenInDefaultApp(path)));
+        contextMenu.Items.Add(FileAction("ファイル名をコピー",()=>CopyText(Path.GetFileName(path))));
+        contextMenu.Items.Add(FileAction("ファイルパスをコピー",()=>CopyText(path)));
+        contextMenu.Items.Add(FileAction("ファイル情報",()=>ShowFileInformation(path)));
+        ContextMenu.SetContextMenu(frame,contextMenu);
         cells.Add((frame,mark));cellPaths.Add(path);
         Point start=default;int[]? potential=null;
         frame.PointerPressed+=(_,e)=>{
