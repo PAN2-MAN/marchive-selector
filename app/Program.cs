@@ -50,7 +50,7 @@ public partial class MainWindow : Window
     bool ready;
     public MainWindow()
     {
-        Title = "キャラ振り分けツール - Dev-007-restart-002";
+        Title = "キャラ振り分けツール - Dev-007-restart-003";
         MinWidth = 720; MinHeight = 420;
         string? error = null;
         try { prefs = JsonSerializer.Deserialize<Preferences>(File.ReadAllText(Path.Combine(data,"settings.json"))) ?? new(); }
