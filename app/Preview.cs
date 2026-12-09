@@ -58,6 +58,9 @@ public partial class MainWindow
     double zoom=1,px,py;
     bool fit=true,dragging;
     Point last;
+    readonly PreviewGesture previewGesture=new();
+    bool videoPress;
+    int gestureVersion;
     Control BuildPreview(){
         RenderOptions.SetBitmapInterpolationMode(previewImage,BitmapInterpolationMode.None);
         previewCanvas.Children.Add(previewImage);
@@ -73,10 +76,10 @@ public partial class MainWindow
             zoom=Math.Clamp(zoom*Math.Pow(1.2,e.Delta.Y),0.001,32);
             px=p.X-(p.X-px)*zoom/old;py=p.Y-(p.Y-py)*zoom/old;fit=false;DrawPreview();e.Handled=true;
         };
-        previewCanvas.PointerPressed+=(_,e)=>{if(original==null||!e.GetCurrentPoint(previewCanvas).Properties.IsLeftButtonPressed)return;dragging=true;last=e.GetPosition(previewCanvas);e.Pointer.Capture(previewCanvas);};
-        previewCanvas.PointerMoved+=(_,e)=>{if(!dragging)return;var p=e.GetPosition(previewCanvas);px+=p.X-last.X;py+=p.Y-last.Y;last=p;fit=false;DrawPreview();};
-        previewCanvas.PointerReleased+=(_,e)=>{dragging=false;e.Pointer.Capture(null);};
-        previewCanvas.PointerCaptureLost+=(_,_)=>dragging=false;
+        previewCanvas.PointerPressed+=(_,e)=>{if(original==null||!e.GetCurrentPoint(previewCanvas).Properties.IsLeftButtonPressed)return;dragging=true;last=e.GetPosition(previewCanvas);videoPress=activeVideo!=null;gestureVersion=previewVersion;previewGesture.Begin(last.X,last.Y);e.Pointer.Capture(previewCanvas);};
+        previewCanvas.PointerMoved+=(_,e)=>{if(!dragging)return;var p=e.GetPosition(previewCanvas);if(videoPress&&!previewGesture.Move(p.X,p.Y))return;px+=p.X-last.X;py+=p.Y-last.Y;last=p;fit=false;DrawPreview();};
+        previewCanvas.PointerReleased+=(_,e)=>{var p=e.GetPosition(previewCanvas);bool click=dragging&&videoPress&&gestureVersion==previewVersion&&previewGesture.IsClick(p.X,p.Y);dragging=false;videoPress=false;e.Pointer.Capture(null);if(click)ToggleVideoPlayback();};
+        previewCanvas.PointerCaptureLost+=(_,_)=>{dragging=false;videoPress=false;};
         return dock;
     }
     void ClearPreview(){previewPath=null;previewVersion++;StopVideo();previewImage.Source=null;original?.Dispose();original=null;previewInfo.Text="画像をダブルクリック";dragging=false;}
