@@ -26,3 +26,8 @@ gesture.Begin(10,10);Assert(gesture.IsClick(12,13),"video click small movement")
 gesture.Begin(10,10);Assert(gesture.Move(16,10)&&!gesture.IsClick(10,10),"video drag remains drag after returning");
 gesture.Begin(10,10);Assert(!gesture.IsClick(10,16),"video release displacement");
 gesture.Begin(10,10);Assert(gesture.IsClick(10,10),"video gesture resets");
+
+var restored=ReloadSelection.Restore(new[]{"new.jpg","B.jpg"},new HashSet<string>(new[]{"a.jpg","b.jpg"},StringComparer.OrdinalIgnoreCase),"b.jpg","a.jpg");
+Assert(restored.Selected.SequenceEqual(new[]{1})&&restored.Anchor==1&&restored.Preview==null,"reload preserves surviving selection and drops missing preview");
+restored=ReloadSelection.Restore(new[]{"a.jpg"},new HashSet<string>(),"missing.jpg","A.jpg");
+Assert(restored.Selected.Count==0&&restored.Anchor==-1&&restored.Preview=="a.jpg","reload restores preview independently");
