@@ -95,7 +95,7 @@ public partial class MainWindow
             var b=await Task.Run(()=>{using var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);return new Bitmap(stream);});
             if(version!=previewVersion){b.Dispose();return;}
             original=b;previewImage.Source=b;FitPreview();
-        }catch(Exception){if(version==previewVersion)previewInfo.Text="画像を読み込めません："+Path.GetFileName(path);}
+        }catch(Exception){if(version==previewVersion){previewInfo.Text="画像を読み込めません："+Path.GetFileName(path);await ReportUnreadableMedia(path,"画像");}}
     }
     void FitPreview(){
         if(original==null)return;

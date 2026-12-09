@@ -37,6 +37,17 @@ public partial class MainWindow
         if(clipboard==null)throw new InvalidOperationException("クリップボードを利用できません");
         await clipboard.SetTextAsync(value);
     }
+    async Task ReportUnreadableMedia(string path,string kind)
+    {
+        if(!File.Exists(path))
+        {
+            await ShowFileActionError("メディアを開けません",kind+"が見つからないか、アクセスできません。");
+            return;
+        }
+        await ShowFileActionError("メディアを開けません",kind+"を読み込めませんでした。形式が未対応か、ファイルが破損している可能性があります。エクスプローラーでファイルを選択します。");
+        try{await ShowInExplorer(path);}
+        catch(Exception ex){await ShowFileActionError("エクスプローラーで表示",ex.Message);}
+    }
     async Task ShowFileInformation(string path)
     {
         var file=new FileInfo(path);
