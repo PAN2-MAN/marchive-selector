@@ -20,3 +20,9 @@ Assert(ScrollAnchor.Find(4,1,i=>i<=1)==2,"scroll next fallback");
 Assert(ScrollAnchor.Find(2,1,i=>true)==-1,"scroll empty");
 Assert(ScrollAnchor.Find(5,3,i=>i==3)==2,"scroll failed item remains eligible");
 Assert(ScrollAnchor.Find(5,3,i=>i>=1&&i<=3)==0,"scroll skips unavailable");
+
+var gesture=new PreviewGesture();
+gesture.Begin(10,10);Assert(gesture.IsClick(12,13),"video click small movement");
+gesture.Begin(10,10);Assert(gesture.Move(16,10)&&!gesture.IsClick(10,10),"video drag remains drag after returning");
+gesture.Begin(10,10);Assert(!gesture.IsClick(10,16),"video release displacement");
+gesture.Begin(10,10);Assert(gesture.IsClick(10,10),"video gesture resets");
