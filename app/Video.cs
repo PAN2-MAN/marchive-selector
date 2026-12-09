@@ -84,7 +84,7 @@ public partial class MainWindow
     bool updatingSeek;
     Control BuildVideoBar(){
         videoBar.Children.Add(playPause);videoBar.Children.Add(videoSeek);videoBar.Children.Add(videoSpeed);videoBar.Children.Add(muteVideo);videoBar.Children.Add(loopVideo);
-        playPause.Click+=(_,_)=>{if(activeVideo==null)return;activeVideo.Player.Pause();};
+        playPause.Click+=(_,_)=>ToggleVideoPlayback();
         muteVideo.IsCheckedChanged+=(_,_)=>{if(activeVideo!=null)activeVideo.Player.Mute=muteVideo.IsChecked==true;};
         videoSpeed.SelectionChanged+=(_,_)=>{if(activeVideo!=null&&videoSpeed.SelectedItem is double speed)activeVideo.Player.SetRate((float)speed);};
         videoSeek.PropertyChanged+=(_,e)=>{if(e.Property==Slider.ValueProperty&&!updatingSeek&&activeVideo!=null&&activeVideo.Duration>0)activeVideo.Player.Time=(long)(activeVideo.Duration*videoSeek.Value/100);};
@@ -96,6 +96,12 @@ public partial class MainWindow
             updatingSeek=true;if(v.Duration>0)videoSeek.Value=Math.Clamp(v.Player.Time*100.0/v.Duration,0,100);updatingSeek=false;
         };
         return videoBar;
+    }
+    void ToggleVideoPlayback(){
+        var v=activeVideo;if(v==null)return;
+        if(v.Player.IsPlaying)v.Player.SetPause(true);
+        else if(v.Player.State==VLCState.Paused)v.Player.SetPause(false);
+        else if(v.Player.State==VLCState.Ended||v.Player.State==VLCState.Stopped){v.Player.Stop();v.Player.Play();if(videoSpeed.SelectedItem is double speed)v.Player.SetRate((float)speed);}
     }
     Task videoRelease=Task.CompletedTask;
     void StopVideo(){
