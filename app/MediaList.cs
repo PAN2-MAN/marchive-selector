@@ -69,7 +69,7 @@ public partial class MainWindow
             if(dates.Count==0){status.Text="日付フォルダがありません";return;}
             int i=dates.FindIndex(x=>x.Date.ToString("yyyyMMdd",CultureInfo.InvariantCulture)==prefs.Date);
             ShowDate(i<0?0:i);
-        }catch(Exception ex){if(version==scanVersion)status.Text="日付フォルダの確認に失敗しました："+ex.Message;}
+        }catch(DirectoryNotFoundException){if(version==scanVersion)status.Text="分類元フォルダが見つかりません";}catch(Exception ex){if(version==scanVersion)status.Text="日付フォルダの確認に失敗しました："+ex.Message;}
     }
     void ClearMedia(){
         ResetSelection();mediaScroll.Content=null;foreach(var b in bitmaps)b.Dispose();bitmaps.Clear();
