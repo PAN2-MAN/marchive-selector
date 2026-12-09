@@ -30,6 +30,6 @@ jobs:
           if (!(Test-Path "dist/アプリ本体/0-マーカイブ選別ツール.exe")) { throw "Launcher missing" }
       - uses: actions/upload-artifact@v4
         with:
-          name: marchive-selector-dev-007
+          name: marchive-selector-dev-007-restart-001
           path: dist/
           if-no-files-found: error
