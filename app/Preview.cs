@@ -40,7 +40,7 @@ public partial class MainWindow
         contextMenu.Items.Add(FileAction("ファイル名をコピー",()=>CopyText(Path.GetFileName(path))));
         contextMenu.Items.Add(FileAction("ファイルパスをコピー",()=>CopyText(path)));
         contextMenu.Items.Add(FileAction("ファイル情報",()=>ShowFileInformation(path)));
-        ContextMenu.SetContextMenu(frame,contextMenu);
+        frame.ContextMenu=contextMenu;
         cells.Add((frame,mark));cellPaths.Add(path);
         Point start=default;int[]? potential=null;
         frame.PointerPressed+=(_,e)=>{
