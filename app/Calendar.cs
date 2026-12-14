@@ -43,8 +43,8 @@ public sealed class DayCalendarWindow : Window
             var date=new DateTime(month.Year,month.Month,day);string key=ProgressRules.Key(date);
             bool has=existing.Contains(key),isCurrent=key==current,isDone=completed.Contains(key),wasViewed=viewed.Contains(key);
             var state=ProgressRules.Status(has,isCurrent,isDone,wasViewed);
-            var marker=state switch{DayProgress.Completed=>("●",Brushes.LimeGreen),DayProgress.Partial=>("▲",Brushes.Gold),DayProgress.Current=>("■",Brushes.DodgerBlue),DayProgress.Unchecked=>("■",Brushes.Gray),_=>("■",new SolidColorBrush(Color.Parse("#454545")))};
-            var content=new StackPanel{Spacing=0,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Children={new TextBlock{Text=marker.Item1,Foreground=marker.Item2,FontSize=11,HorizontalAlignment=HorizontalAlignment.Center},new TextBlock{Text=day.ToString(CultureInfo.InvariantCulture),HorizontalAlignment=HorizontalAlignment.Center}}};
+            (string Symbol, IBrush Brush) marker=state switch{DayProgress.Completed=>("●",Brushes.LimeGreen),DayProgress.Partial=>("▲",Brushes.Gold),DayProgress.Current=>("■",Brushes.DodgerBlue),DayProgress.Unchecked=>("■",Brushes.Gray),_=>("■",new SolidColorBrush(Color.Parse("#454545")))};
+            var content=new StackPanel{Spacing=0,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Children={new TextBlock{Text=marker.Symbol,Foreground=marker.Brush,FontSize=11,HorizontalAlignment=HorizontalAlignment.Center},new TextBlock{Text=day.ToString(CultureInfo.InvariantCulture),HorizontalAlignment=HorizontalAlignment.Center}}};
             var button=new Button{Content=content,Margin=new Thickness(2),Padding=new Thickness(1),IsEnabled=has,BorderThickness=isCurrent?new Thickness(2):new Thickness(1),BorderBrush=isCurrent?Brushes.DodgerBlue:Brushes.DimGray,Tag=date};
             button.Click+=(_,_)=>Close((DateTime)button.Tag!);
             int index=offset+day-1;Grid.SetColumn(button,index%7);Grid.SetRow(button,index/7);days.Children.Add(button);

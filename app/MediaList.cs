@@ -23,7 +23,6 @@ public partial class MainWindow
     readonly TextBlock counts = new(){Text="初期 0　現在 0　移動 0　選択 0",VerticalAlignment=VerticalAlignment.Center};
     List<(DateTime Date,string Path)> dates = new();
     int current=-1;
-    bool settingDate;
     CancellationTokenSource? loadCancel;
     int scanVersion;
     readonly List<Bitmap> bitmaps=new();
