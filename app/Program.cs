@@ -1,6 +1,10 @@
 using System;
 using System.IO;
 using System.Text.Json;
+using System.Security.Cryptography;
+using System.Text;
+using System.Collections.Generic;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -25,6 +29,7 @@ public class SelectorApp : Application
         base.OnFrameworkInitializationCompleted();
     }
 }
+public class ProgressData { public string Source {get;set;}=""; public List<string> Viewed {get;set;}=new(); public List<string> Completed {get;set;}=new(); }
 public class Preferences
 {
     public double Width {get;set;} = 1200;
@@ -41,6 +46,8 @@ public class Preferences
     public int ScrollPercent {get;set;} = 100;
     public int SelectionBorderWidth {get;set;} = 6;
     public int VideoThumbnailPercent {get;set;} = 10;
+    public List<string> ViewedDates {get;set;} = new();
+    public List<string> CompletedDates {get;set;} = new();
 }
 public partial class MainWindow : Window
 {
@@ -50,6 +57,9 @@ public partial class MainWindow : Window
     readonly Grid panes = new();
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(5) };
     bool ready;
+    readonly HashSet<string> viewedDates = new(StringComparer.Ordinal);
+    readonly HashSet<string> completedDates = new(StringComparer.Ordinal);
+    string progressSource = "";
     public MainWindow()
     {
         Title = "マーカイブ選別ツール - Dev-007";
@@ -149,6 +159,38 @@ public partial class MainWindow : Window
         SizeChanged+=(_,_)=>Schedule();
         Closing+=(_,e)=>{if(moveBusy){e.Cancel=true;status.Text="移動完了後に終了してください";return;}loadCancel?.Cancel();ForgetClick();ClearPreview();timer.Stop();Save();};
     }
+    static string NormalizeSourcePath(string source) {
+        var full=Path.GetFullPath(source);var root=Path.GetPathRoot(full)??"";
+        return full.Length>root.Length?full.TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar):full;
+    }
+    string ProgressPath(string source) {
+        var normalized=NormalizeSourcePath(source);
+        var hash=Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(normalized))).ToLowerInvariant();
+        return Path.Combine(data,"Progress",hash+".json");
+    }
+    void LoadProgress(string source) {
+        string normalized=string.IsNullOrWhiteSpace(source)?"":NormalizeSourcePath(source);
+        if(string.Equals(progressSource,normalized,StringComparison.OrdinalIgnoreCase))return;
+        progressSource=normalized;viewedDates.Clear();completedDates.Clear();
+        if(normalized.Length==0)return;
+        try {
+            var path=ProgressPath(normalized);if(!File.Exists(path))return;
+            var saved=JsonSerializer.Deserialize<ProgressData>(File.ReadAllText(path));
+            if(saved==null||!string.Equals(saved.Source,normalized,StringComparison.OrdinalIgnoreCase))return;
+            foreach(var day in saved.Viewed)if(ProgressRules.IsDayKey(day))viewedDates.Add(day);
+            foreach(var day in saved.Completed)if(ProgressRules.IsDayKey(day))completedDates.Add(day);
+        } catch { status.Text="日付進捗の読み込みに失敗しました"; }
+    }
+    void SaveProgress() {
+        if(progressSource.Length==0)return;
+        try {
+            var path=ProgressPath(progressSource);Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            var tmp=path+".tmp";var json=JsonSerializer.Serialize(new ProgressData{Source=progressSource,Viewed=viewedDates.Order().ToList(),Completed=completedDates.Order().ToList()},new JsonSerializerOptions{WriteIndented=true});
+            File.WriteAllText(tmp,json);if(File.Exists(path))File.Replace(tmp,path,path+".bak");else File.Move(tmp,path);
+        } catch(Exception ex){status.Text="日付進捗の保存に失敗しました："+ex.Message;}
+    }
+    void MarkViewed(string day){if(viewedDates.Add(day))SaveProgress();}
+    void MarkCompleted(string day){viewedDates.Add(day);completedDates.Add(day);SaveProgress();}
     void AddPane(Control child,int col) {
         var border=new Border {Background=new SolidColorBrush(Color.Parse("#191919")),Child=child};
         Grid.SetColumn(border,col);panes.Children.Add(border);

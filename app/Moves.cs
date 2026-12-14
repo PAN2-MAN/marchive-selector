@@ -24,7 +24,7 @@ public partial class MainWindow {
         foreach(int i in batch){moving.Add(i);cells[i].Frame.Opacity=0.45;selected.Remove(i);}
         ForgetClick();UpdateSelection();moveQueue.Enqueue((root,batch));
         if(moveBusy)return;
-        moveBusy=true;previous.IsEnabled=false;next.IsEnabled=false;reload.IsEnabled=false;calendar.IsEnabled=false;
+        moveBusy=true;previous.IsEnabled=false;next.IsEnabled=false;reload.IsEnabled=false;calendar.IsEnabled=false;UpdateCompletionFooter();
         var errors=new List<string>();
         try{
             while(moveQueue.Count>0){
@@ -54,7 +54,8 @@ public partial class MainWindow {
                     }
                 }
             }
-        }finally{moveBusy=false;reload.IsEnabled=true;calendar.IsEnabled=true;UpdateDateBar();}
+        }finally{moveBusy=false;reload.IsEnabled=true;calendar.IsEnabled=true;UpdateDateBar();UpdateCompletionFooter();}
+        UpdateCompletionFooter();
         status.Text=errors.Count==0?"移動完了":"移動失敗 "+errors.Count+"件";
         if(errors.Count>0){
             var w=new Window{Title="移動結果",Width=650,Height=400,WindowStartupLocation=WindowStartupLocation.CenterOwner};

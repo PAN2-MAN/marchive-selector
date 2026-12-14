@@ -17,7 +17,9 @@ public partial class MainWindow
     int mediaInteractionVersion;
     readonly ScrollViewer mediaScroll = new() { HorizontalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
     readonly Button previous = new(){Content="前日"}, next = new(){Content="翌日"}, reload = new(){Content="再読込"};
-    readonly CalendarDatePicker calendar = new();
+    readonly Button calendar = new(){MinWidth=128};
+    Button? completionButton;
+    string completionPath="";
     readonly TextBlock counts = new(){Text="初期 0　現在 0　移動 0　選択 0",VerticalAlignment=VerticalAlignment.Center};
     List<(DateTime Date,string Path)> dates = new();
     int current=-1;
@@ -34,22 +36,19 @@ public partial class MainWindow
         bar.Children.Add(previous);bar.Children.Add(calendar);bar.Children.Add(next);bar.Children.Add(reload);bar.Children.Add(counts);
         bar.Children.Add(clearSelection);clearSelection.Click+=(_,_)=>{ForgetClick();selected.Clear();anchor=-1;UpdateSelection();};bar.Children.Add(new Button{Content="取り消し",IsEnabled=false});
         previous.Click+=(_,_)=>ShowDate(current-1);next.Click+=(_,_)=>ShowDate(current+1);reload.Click+=(_,_)=>ReloadDates();
-        calendar.SelectedDateChanged+=(_,_)=>{
-            if(moveBusy||settingDate||calendar.SelectedDate is not DateTime d)return;
-            int i=dates.FindIndex(x=>x.Date==d.Date);
-            if(i>=0)ShowDate(i);else {status.Text="指定日の日付フォルダはありません";UpdateDateBar();}
-        };
+        calendar.Click+=async (_,_)=>await OpenCalendar();
         UpdateDateBar();
     }
     void UpdateDateBar(){
         previous.IsEnabled=current>0;next.IsEnabled=current>=0&&current<dates.Count-1;
-        settingDate=true;calendar.SelectedDate=current>=0&&current<dates.Count?dates[current].Date:null;settingDate=false;
+        calendar.Content=current>=0&&current<dates.Count?dates[current].Date.ToString("yyyy/MM/dd"):"日付を選択";
+        calendar.IsEnabled=!moveBusy&&dates.Count>0;
     }
     static bool IsLink(string p)=>(File.GetAttributes(p)&FileAttributes.ReparsePoint)!=0;
     async void ReloadDates(){
         if(moveBusy)return;
         int version=++scanVersion;loadCancel?.Cancel();string source=prefs.Source;
-        dates.Clear();current=-1;ClearMedia();UpdateDateBar();
+        dates.Clear();current=-1;ClearMedia();LoadProgress(source);UpdateDateBar();
         if(string.IsNullOrEmpty(source)){status.Text="環境設定で分類元を登録してください";return;}
         status.Text="日付フォルダを確認中";
         try{
@@ -82,14 +81,13 @@ public partial class MainWindow
     async void ShowDate(int index){
         if(moveBusy||index<0||index>=dates.Count)return;
         loadCancel?.Cancel();var cts=new CancellationTokenSource();loadCancel=cts;var token=cts.Token;
-        current=index;var day=dates[index];prefs.Date=day.Date.ToString("yyyyMMdd",CultureInfo.InvariantCulture);Schedule();UpdateDateBar();ClearMedia();
+        current=index;var day=dates[index];prefs.Date=day.Date.ToString("yyyyMMdd",CultureInfo.InvariantCulture);MarkViewed(prefs.Date);Schedule();UpdateDateBar();ClearMedia();
         status.Text="メディア一覧を読み込み中";
         try{
             var files=await Task.Run(()=>Directory.EnumerateFiles(day.Path).Where(p=>images.Contains(Path.GetExtension(p))||videos.Contains(Path.GetExtension(p))).OrderBy(p=>Path.GetFileName(p),StringComparer.OrdinalIgnoreCase).ToArray(),token);
             if(token.IsCancellationRequested)return;
             counts.Text=$"初期 {files.Length}　現在 {files.Length}　移動 0　選択 0";
             var rows=new StackPanel{Spacing=4,Margin=new Thickness(4)};
-            mediaScroll.Content=rows;mediaScroll.Offset=new Vector(0,0);
             int columns=Math.Clamp(prefs.Columns,1,5);
             var pending=new List<(string Path,Image Image,TextBlock Label)>();
             for(int i=0;i<files.Length;i+=columns){
@@ -105,6 +103,8 @@ public partial class MainWindow
                 }
                 rows.Children.Add(row);
             }
+            BuildCompletionFooter(rows,day.Path);
+            mediaScroll.Content=rows;mediaScroll.Offset=new Vector(0,0);
             UpdateSelection();status.Text=$"{files.Length}件：画像サムネイル生成中";
             foreach(var item in pending){
                 if(token.IsCancellationRequested)return;

@@ -17,4 +17,13 @@ Assert(MoveRules.ScrollAnchorIndex(5,8,new HashSet<int>(),new HashSet<int>())==4
 Assert(MoveRules.ScrollAnchorIndex(5,8,new HashSet<int>{4},new HashSet<int>{3})==2,"scroll anchor skips removed and pending items");
 Assert(MoveRules.ScrollAnchorIndex(0,4,new HashSet<int>(),new HashSet<int>())==1,"scroll anchor falls forward when no previous item");
 Assert(MoveRules.ScrollAnchorIndex(1,3,new HashSet<int>{0,2},new HashSet<int>())==-1,"scroll anchor stays unchanged when no item remains");
+Assert(ProgressRules.Status(true,false,false,false)==DayProgress.Unchecked,"existing unvisited day uses gray square");
+Assert(ProgressRules.Status(true,false,false,true)==DayProgress.Partial,"viewed day uses yellow triangle");
+Assert(ProgressRules.Status(true,false,true,true)==DayProgress.Completed,"completed day uses green circle");
+Assert(ProgressRules.Status(false,false,false,false)==DayProgress.Missing,"missing day uses dark square");
+Assert(ProgressRules.Status(true,true,false,false)==DayProgress.Current,"current day uses blue square");
+Assert(ProgressRules.Status(false,false,true,true)==DayProgress.Completed,"completed deleted folder remains green");
+Assert(ProgressRules.NextIndex(1,4,false)==2,"completion advances to next day");
+Assert(ProgressRules.NextIndex(1,4,true)==1,"deleted empty day advances to shifted next day");
+Assert(ProgressRules.NextIndex(3,4,false)==-1,"last day has no next day");
 }finally{Directory.Delete(root,true);}
