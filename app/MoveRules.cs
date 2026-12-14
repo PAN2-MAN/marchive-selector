@@ -1,6 +1,8 @@
 using System;
 using System.IO;
 using System.Globalization;
+using System.Linq;
+using System.Collections.Generic;
 internal static class MoveRules {
     static bool Inside(string path,string root){
         string p=Path.GetFullPath(path),r=Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
@@ -25,6 +27,14 @@ internal static class MoveRules {
         string folder=Path.Combine(root,leaf),target=Path.Combine(folder,name);
         CheckAncestors(folder);
         return target;
+    }
+    public static int ScrollAnchorIndex(int firstMovedIndex,int itemCount,IReadOnlyCollection<int> removed,IReadOnlyCollection<int> pending){
+        if(itemCount<=0||firstMovedIndex<0||firstMovedIndex>=itemCount)return -1;
+        for(int i=firstMovedIndex-1;i>=0;i--)
+            if(!removed.Contains(i)&&!pending.Contains(i))return i;
+        for(int i=firstMovedIndex+1;i<itemCount;i++)
+            if(!removed.Contains(i)&&!pending.Contains(i))return i;
+        return -1;
     }
     public static string MoveOne(string file,string root,string source,bool keepBoth=false){
         string target=Target(file,root,source),folder=Path.GetDirectoryName(target)!;

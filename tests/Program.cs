@@ -13,4 +13,8 @@ var first=MoveRules.MoveOne(collision,dst,src,true);
 Assert(Path.GetFileName(first)=="20261208_a-01.jpg"&&File.ReadAllText(existing)=="existing"&&File.ReadAllText(first)=="dummy","keep both suffix 01");
 var second=MoveRules.MoveOne(Make("20261208_a.jpg"),dst,src,true);
 Assert(Path.GetFileName(second)=="20261208_a-02.jpg"&&File.ReadAllText(first)=="dummy","skip occupied suffix");
+Assert(MoveRules.ScrollAnchorIndex(5,8,new HashSet<int>(),new HashSet<int>())==4,"scroll anchor uses immediate previous item");
+Assert(MoveRules.ScrollAnchorIndex(5,8,new HashSet<int>{4},new HashSet<int>{3})==2,"scroll anchor skips removed and pending items");
+Assert(MoveRules.ScrollAnchorIndex(0,4,new HashSet<int>(),new HashSet<int>())==1,"scroll anchor falls forward when no previous item");
+Assert(MoveRules.ScrollAnchorIndex(1,3,new HashSet<int>{0,2},new HashSet<int>())==-1,"scroll anchor stays unchanged when no item remains");
 }finally{Directory.Delete(root,true);}
