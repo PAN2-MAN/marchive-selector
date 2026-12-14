@@ -45,7 +45,7 @@ public sealed class DayCalendarWindow : Window
             var state=ProgressRules.Status(has,isCurrent,isDone,wasViewed);
             IBrush fill=state switch{DayProgress.Completed=>new SolidColorBrush(Color.Parse("#2E9B57")),DayProgress.Partial=>new SolidColorBrush(Color.Parse("#F2C94C")),DayProgress.Current=>new SolidColorBrush(Color.Parse("#1677D2")),DayProgress.Unchecked=>new SolidColorBrush(Color.Parse("#969696")),_=>new SolidColorBrush(Color.Parse("#252525"))};
             Geometry shape=state switch{DayProgress.Completed=>new EllipseGeometry(new Rect(0,0,48,48)),DayProgress.Partial=>Geometry.Parse("M24,0 L48,44 L0,44 Z"),_=>new RectangleGeometry(new Rect(1,1,46,46))};
-            var foreground=state==DayProgress.Missing?new SolidColorBrush(Color.Parse("#626262")):state==DayProgress.Partial?Brushes.Black:Brushes.White;
+            IBrush foreground=state==DayProgress.Missing?new SolidColorBrush(Color.Parse("#626262")):state==DayProgress.Partial?Brushes.Black:Brushes.White;
             var shapePath=new Avalonia.Controls.Shapes.Path{Data=shape,Fill=fill,Stroke=isCurrent?Brushes.DeepSkyBlue:Brushes.Transparent,StrokeThickness=isCurrent?2:0,Width=48,Height=48,Stretch=Stretch.Fill};
             var dateLabel=new TextBlock{Text=day.ToString(CultureInfo.InvariantCulture),Foreground=foreground,FontSize=16,FontWeight=FontWeight.SemiBold,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
             var content=new Grid{Width=48,Height=48,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Children={shapePath,dateLabel}};
