@@ -77,11 +77,35 @@ public partial class MainWindow {
     readonly object timingLock=new();
     int[]? dragIndices;
     void WireDrop(Border tile,string root,bool exists){
+        System.Threading.CancellationTokenSource? pendingClick=null;
+        tile.PointerPressed+=async (_,e)=>{
+            if(!e.GetCurrentPoint(tile).Properties.IsLeftButtonPressed)return;
+            pendingClick?.Cancel();
+            if(e.ClickCount>=2){
+                try{
+                    if(!Directory.Exists(root))throw new DirectoryNotFoundException("分類先フォルダが見つかりません："+root);
+                    var start=new System.Diagnostics.ProcessStartInfo("explorer.exe"){UseShellExecute=false};
+                    start.ArgumentList.Add(root);
+                    System.Diagnostics.Process.Start(start);
+                }catch(Exception ex){await ShowFileActionError("分類先を開く",ex.Message);}
+                return;
+            }
+            if(!exists||selected.Count==0)return;
+            var indices=selected.ToArray();
+            var delay=TopLevel.GetTopLevel(tile)?.PlatformSettings?.GetDoubleTapTime(e.Pointer.Type)??TimeSpan.FromMilliseconds(500);
+            using var cancel=new System.Threading.CancellationTokenSource();
+            pendingClick=cancel;
+            try{
+                await Task.Delay(delay+TimeSpan.FromMilliseconds(30),cancel.Token);
+                if(!cancel.IsCancellationRequested&&TopLevel.GetTopLevel(tile)!=null&&selected.SetEquals(indices))
+                    QueueMove(root,indices);
+            }catch(OperationCanceledException){}
+            finally{if(ReferenceEquals(pendingClick,cancel))pendingClick=null;}
+        };
         if(!exists)return;
         DragDrop.SetAllowDrop(tile,true);
         tile.AddHandler(DragDrop.DragOverEvent,(_,e)=>{e.DragEffects=dragIndices!=null?DragDropEffects.Move:DragDropEffects.None;if(dragIndices!=null)tile.BorderBrush=Brushes.DodgerBlue;});
-        tile.AddHandler(DragDrop.DragLeaveEvent,(_,e)=>tile.BorderBrush=lastDestination==root?Brushes.LimeGreen:Brushes.Gray);
+        tile.AddHandler(DragDrop.DragLeaveEvent,(_,_)=>tile.BorderBrush=lastDestination==root?Brushes.LimeGreen:Brushes.Gray);
         tile.AddHandler(DragDrop.DropEvent,(_,e)=>{if(dragIndices is int[] ids){e.Handled=true;QueueMove(root,ids);}tile.BorderBrush=lastDestination==root?Brushes.LimeGreen:Brushes.Gray;});
-        tile.PointerPressed+=(_,e)=>{if(e.GetCurrentPoint(tile).Properties.IsLeftButtonPressed)QueueMove(root,selected.ToArray());};
     }
 }
